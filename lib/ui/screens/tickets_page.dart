@@ -56,62 +56,24 @@ class TicketsPage extends StatelessWidget {
           ),
           Text("Tickets", style: theme.textTheme.displayLarge),
           // TODO fix this. Right now, you can scroll, but you need to use SHIFT
-          SizedBox(
-            height: 480,
-            child: CarouselView(
-              scrollDirection: .horizontal,
-              itemExtent: 240.0,
-              itemClipBehavior: .none,
-              children: [
-                _movie(
-                  Image.asset("movie_social_dilemma.png", width: 240.0),
-                  "The Social Dilemma",
-                  "\$15",
-                  context,
-                ),
-                _movie(
-                  Image.asset("movie_great_hack.png", width: 240.0),
-                  "The Great Hack",
-                  "\$15",
-                  context,
-                ),
-                _movie(
-                  Image.asset("movie_nightcrawler.png", width: 240.0),
-                  "Nightcrawler",
-                  "\$15",
-                  context,
-                ),
-                _movie(
-                  Image.asset("movie_ex_machina.png", width: 240.0),
-                  "Ex Machina",
-                  "\$15",
-                  context,
-                ),
-                _movie(
-                  Image.asset("movie_truman_show.png", width: 240.0),
-                  "The Truman Show",
-                  "\$15",
-                  context,
-                ),
-                _movie(
-                  Image.asset("movie_black_mirror.png", width: 240.0),
-                  "Black Mirror",
-                  "\$15",
-                  context,
-                ),
-                _movie(
-                  Image.asset("movie_citizen_four.png", width: 240.0),
-                  "CitizenFour",
-                  "\$15",
-                  context,
-                ),
-                _movie(
-                  Image.asset("movie_digital_disconnect.png", width: 240.0),
-                  "Digital Disconnect",
-                  "\$15",
-                  context,
-                ),
-              ],
+          SingleChildScrollView(
+            child: SizedBox(
+              height: 600,
+              child: ListView.builder(
+                scrollDirection: .horizontal,
+                itemCount: 8,
+                itemBuilder: (context, horizontalIndex) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 16.0),
+                    child: _movie(
+                      Image.asset('movie_social_dilemma.png'),
+                      "The Social Dilemma",
+                      "\$15",
+                      context,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ],
