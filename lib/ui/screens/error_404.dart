@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
 import 'home_page.dart';
 
-class PageNotFound extends StatelessWidget {
-  const PageNotFound({super.key});
+/// Page shows when user navigates to an invalid page
+class Error404 extends StatelessWidget {
+  @Preview(name: "Error 404")
+  const Error404({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -15,10 +18,11 @@ class PageNotFound extends StatelessWidget {
   }
 
   Widget _content(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       children: [
-        Text("404"),
-        Text("Page not found"),
+        Text("404", style: theme.textTheme.displayLarge),
+        Text("Page not found", style: theme.textTheme.headlineLarge),
         ElevatedButton(
           onPressed: () {
             Navigator.of(

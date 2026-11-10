@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../screens/about_page.dart';
 
 class BottomBar extends StatelessWidget {
+  @Preview(name: "Bottom Bar")
   const BottomBar({super.key});
 
   @override

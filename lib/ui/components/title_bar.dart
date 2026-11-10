@@ -38,7 +38,7 @@ class TitleBar extends StatelessWidget {
                       ),
                     );
                   },
-                  child: Text("About"),
+                  child: Text("About", style: theme.textTheme.titleLarge),
                 ),
                 InkWell(
                   onTap: () {
@@ -48,7 +48,7 @@ class TitleBar extends StatelessWidget {
                       ),
                     );
                   },
-                  child: Text("Events"),
+                  child: Text("Events", style: theme.textTheme.titleLarge),
                 ),
                 InkWell(
                   onTap: () {
@@ -58,7 +58,7 @@ class TitleBar extends StatelessWidget {
                       ),
                     );
                   },
-                  child: Text("Schedule"),
+                  child: Text("Schedule", style: theme.textTheme.titleLarge),
                 ),
                 InkWell(
                   onTap: () {
@@ -68,7 +68,7 @@ class TitleBar extends StatelessWidget {
                       ),
                     );
                   },
-                  child: Text("Tickets"),
+                  child: Text("Tickets", style: theme.textTheme.titleLarge),
                 ),
                 IconButton(onPressed: () {}, icon: Icon(Icons.shopping_cart)),
               ],
