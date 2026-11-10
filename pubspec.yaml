@@ -39,7 +39,11 @@ dependencies:
   url_launcher: ^6.3.3
   url_launcher_web: ^2.4.3
   flutter_it: ^2.2.0
+  get_it: ^9.3.0
   text_scroll: ^0.2.1
+  supabase_flutter: ^2.18.3
+  result_dart: ^2.2.0
+  uuid: ^4.6.0
 
 dev_dependencies:
   flutter_test:

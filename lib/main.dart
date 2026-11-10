@@ -1,9 +1,68 @@
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:through_the_noise_demo/ui/screens/home_page.dart';
 
-void main() {
+final getIt = GetIt.instance;
+final theme = ThemeData(
+  // This is the theme of your application.
+  //
+  // TRY THIS: Try running your application with "flutter run". You'll see
+  // the application has a purple toolbar. Then, without quitting the app,
+  // try changing the seedColor in the colorScheme below to Colors.green
+  // and then invoke "hot reload" (save your changes or press the "hot
+  // reload" button in a Flutter-supported IDE, or press "r" if you used
+  // the command line to start the app).
+  //
+  // Notice that the counter didn't reset back to zero; the application
+  // state is not lost during the reload. To reset the state, use hot
+  // restart instead.
+  //
+  // This works for code too, not just values: Most code changes can be
+  // tested with just a hot reload.
+  colorScheme: .dark(
+    primary: Colors.white,
+    secondary: Color(0xFFE03C31),
+    tertiary: Color(0xFF75787B),
+    surface: Color(0xFF2D2926),
+    surfaceContainer: Color(0xFF1C1F2A),
+  ),
+  textTheme: TextTheme(
+    displayLarge: GoogleFonts.bebasNeue(),
+    displayMedium: GoogleFonts.bebasNeue(),
+    displaySmall: GoogleFonts.bebasNeue(),
+    headlineLarge: GoogleFonts.bebasNeue(),
+    headlineMedium: GoogleFonts.bebasNeue(),
+    headlineSmall: GoogleFonts.bebasNeue(),
+    titleLarge: GoogleFonts.inter(),
+    titleMedium: GoogleFonts.inter(),
+    titleSmall: GoogleFonts.inter(),
+    labelLarge: GoogleFonts.inter(),
+    labelMedium: GoogleFonts.inter(),
+    labelSmall: GoogleFonts.inter(),
+    bodyLarge: GoogleFonts.inter(),
+    bodyMedium: GoogleFonts.inter(),
+    bodySmall: GoogleFonts.inter(),
+  ),
+);
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: "https://alrredmofclplpaezvua.supabase.co",
+    publishableKey: "sb_publishable_Q1PN3VBUFt9mp_R1z0WsTA_TeRzSCYf",
+  );
+
+  configureDependencies();
+
   runApp(const MyApp());
+}
+
+void configureDependencies() {
+  getIt.registerSingleton<GoTrueClient>(Supabase.instance.client.auth);
+  getIt.registerSingleton<PostgrestClient>(Supabase.instance.client.rest);
 }
 
 class MyApp extends StatelessWidget {
@@ -14,47 +73,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .dark(
-          primary: Colors.white,
-          secondary: Color(0xFFE03C31),
-          tertiary: Color(0xFF75787B),
-          surface: Color(0xFF2D2926),
-          surfaceContainer: Color(0xFF1C1F2A),
-        ),
-        textTheme: TextTheme(
-          displayLarge: GoogleFonts.bebasNeue(),
-          displayMedium: GoogleFonts.bebasNeue(),
-          displaySmall: GoogleFonts.bebasNeue(),
-          headlineLarge: GoogleFonts.bebasNeue(),
-          headlineMedium: GoogleFonts.bebasNeue(),
-          headlineSmall: GoogleFonts.bebasNeue(),
-          titleLarge: GoogleFonts.inter(),
-          titleMedium: GoogleFonts.inter(),
-          titleSmall: GoogleFonts.inter(),
-          labelLarge: GoogleFonts.inter(),
-          labelMedium: GoogleFonts.inter(),
-          labelSmall: GoogleFonts.inter(),
-          bodyLarge: GoogleFonts.inter(),
-          bodyMedium: GoogleFonts.inter(),
-          bodySmall: GoogleFonts.inter(),
-        ),
-      ),
+      theme: theme,
       debugShowCheckedModeBanner: false,
       home: const HomePage(),
     );
