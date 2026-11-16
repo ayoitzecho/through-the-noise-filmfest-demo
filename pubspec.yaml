@@ -44,6 +44,7 @@ dependencies:
   supabase_flutter: ^2.18.3
   result_dart: ^2.2.0
   uuid: ^4.6.0
+  supabase_codegen_flutter: ^3.0.1
 
 dev_dependencies:
   flutter_test:

@@ -49,3 +49,6 @@ app.*.map.json
 
 # Agent skills
 .claude
+
+# Environment Secrets
+.env

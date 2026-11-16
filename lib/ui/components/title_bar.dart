@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:text_scroll/text_scroll.dart';
+import 'package:through_the_noise_demo/ui/screens/cart_page.dart';
 import 'package:through_the_noise_demo/ui/screens/events_page.dart';
 import 'package:through_the_noise_demo/ui/screens/schedule_page.dart';
 
@@ -70,7 +71,14 @@ class TitleBar extends StatelessWidget {
                   },
                   child: Text("Tickets", style: theme.textTheme.titleLarge),
                 ),
-                IconButton(onPressed: () {}, icon: Icon(Icons.shopping_cart)),
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (context) => CartPage()),
+                    );
+                  },
+                  child: Icon(Icons.shopping_cart),
+                ),
               ],
             ),
           ),
