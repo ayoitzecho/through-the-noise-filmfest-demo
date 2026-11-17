@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:through_the_noise_demo/data/repos/event_repository.dart';
+import 'package:through_the_noise_demo/data/repos/supabase_event_repository.dart';
+import 'package:through_the_noise_demo/data/services/supabase_api_calls.dart';
+import 'package:through_the_noise_demo/data/services/supabase_storage_calls.dart';
+import 'package:through_the_noise_demo/managers/event_manager.dart';
 import 'package:through_the_noise_demo/ui/screens/home_page.dart';
 
 final getIt = GetIt.instance;
@@ -63,6 +68,19 @@ void main() async {
 void configureDependencies() {
   getIt.registerSingleton<GoTrueClient>(Supabase.instance.client.auth);
   getIt.registerSingleton<PostgrestClient>(Supabase.instance.client.rest);
+  getIt.registerSingleton<SupabaseStorageClient>(
+    Supabase.instance.client.storage,
+  );
+
+  getIt.registerLazySingleton<SupabaseApiCalls>(() => SupabaseApiCalls());
+  getIt.registerLazySingleton<SupabaseStorageCalls>(
+    () => SupabaseStorageCalls(),
+  );
+  getIt.registerLazySingleton<EventRepository>(() => SupabaseEventRepository());
+  getIt.registerLazySingleton<EventManager>(
+    () => EventManager(),
+    dispose: (m) => m.dispose(),
+  );
 }
 
 class MyApp extends StatelessWidget {

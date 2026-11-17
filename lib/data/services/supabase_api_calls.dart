@@ -1,52 +1,57 @@
-import 'package:supabase_codegen_flutter/supabase_codegen_flutter.dart';
-import 'package:uuid/uuid.dart';
+import 'package:flutter_it/flutter_it.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../main.dart';
+import '../models/cart.dart';
+import '../models/event.dart';
+import '../models/seat.dart';
 
+/// Talks to Supabase and converts rows into data models.
+/// Holds no app state; managers decide what to do with the results.
 final class SupabaseApiCalls {
-  void getAllEvents() async {
-    final events = await getIt<PostgrestClient>()
+  SupabaseApiCalls({PostgrestClient? db, GoTrueClient? auth})
+    : _db = db ?? di<PostgrestClient>(),
+      _auth = auth ?? di<GoTrueClient>();
+
+  final PostgrestClient _db;
+  final GoTrueClient _auth;
+
+  static const _eventColumns = '''
+    id,
+    name,
+    description,
+    starts_at,
+    location_id,
+    event_type_id,
+    location(id, name),
+    event_type(id, name),
+    screening(id, director, genre, runtime_min, image_url)
+  ''';
+
+  Future<List<Event>> getAllEvents() async {
+    final rows = await _db
         .from('event')
-        .select('''
-      id,
-      name,
-      description,
-      starts_at,
-      location_id,
-      event_type_id,
-      location(id, name),
-      event_type(id, name),
-      screening(id, director, genre, runtime_min, image_url)
-    ''')
+        .select(_eventColumns)
         .order('starts_at');
+    return rows.map(Event.fromJson).toList();
   }
 
-  void getEvent(Uuid eventId) async {
-    final event = await getIt<PostgrestClient>()
+  Future<Event> getEvent(String eventId) async {
+    final row = await _db
         .from('event')
-        .select('''
-      id,
-      name,
-      description,
-      starts_at,
-      location_id,
-      event_type_id,
-      location(id, name),
-      event_type(id, name),
-      screening(id, director, genre, runtime_min, image_url)
-    ''')
+        .select(_eventColumns)
         .eq('id', eventId)
         .single();
+    return Event.fromJson(row);
   }
 
-  void getSeats(Uuid eventId) async {
-    final eventRow = await getIt<PostgrestClient>()
+  Future<List<Seat>> getSeats(String eventId) async {
+    final eventRow = await _db
         .from('event')
         .select('location_id')
         .eq('id', eventId)
         .single();
 
-    final seats = await getIt<PostgrestClient>()
+    final rows = await _db
         .from('seat')
         .select(
           'id, row, position, is_handicap, seat_type(id, name, product_id)',
@@ -54,12 +59,14 @@ final class SupabaseApiCalls {
         .eq('location_id', eventRow['location_id'])
         .order('row')
         .order('position');
+    return rows.map(Seat.fromJson).toList();
   }
 
-  void getCart() async {
-    final userId = getIt<GoTrueClient>().currentUser!.id;
+  /// Returns null if the signed-in user has no cart yet.
+  Future<Cart?> getCart() async {
+    final userId = _auth.currentUser!.id;
 
-    final cart = await getIt<PostgrestClient>()
+    final row = await _db
         .from('cart')
         .select('''
       id,
@@ -71,10 +78,11 @@ final class SupabaseApiCalls {
     ''')
         .eq('user_id', userId)
         .maybeSingle();
+    return row == null ? null : Cart.fromJson(row);
   }
 
-  void postCartItem(Uuid cartId, Uuid productId) async {
-    await getIt<PostgrestClient>().from('cart_item').insert({
+  Future<void> postCartItem(String cartId, String productId) async {
+    await _db.from('cart_item').insert({
       'cart_id': cartId,
       'product_id': productId,
     });
@@ -84,7 +92,7 @@ final class SupabaseApiCalls {
   WARNING: Testers should not send real payment info to Stripe.
   It is bad practice and will automatically decline.
    */
-  void collectPayment() async {
+  Future<void> collectPayment() async {
     return;
   }
 }

@@ -1,6 +1,10 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_it/flutter_it.dart';
+
+import '../../data/models/event.dart';
+import '../../managers/event_manager.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
@@ -58,7 +62,6 @@ class TicketsPage extends StatelessWidget {
             ],
           ),
           Text("Tickets", style: theme.textTheme.displayLarge),
-          // TODO fix this. Right now, you can scroll, but you need to use SHIFT
           MovieCarousel(),
         ],
       ),
@@ -87,7 +90,7 @@ class TicketsPage extends StatelessWidget {
   }
 }
 
-class MovieCarousel extends StatefulWidget {
+class MovieCarousel extends WatchingStatefulWidget {
   const MovieCarousel({super.key});
 
   @override
@@ -105,6 +108,43 @@ class _MovieCarouselState extends State<MovieCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    // Load movies the first time this widget builds.
+    callOnce((_) => di<EventManager>().loadMoviesCommand.run());
+
+    // Side effect: tell the user when loading fails.
+    registerHandler(
+      select: (EventManager m) => m.loadMoviesCommand.errors,
+      handler: (context, error, _) {
+        if (error == null) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not load movies')));
+      },
+    );
+
+    // Rebuild whenever loading / data / error state changes.
+    final result = watchValue((EventManager m) => m.loadMoviesCommand.results);
+
+    if (result.isRunning) {
+      return const SizedBox(
+        height: 600,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (result.hasError) {
+      return SizedBox(
+        height: 600,
+        child: Center(
+          child: TextButton(
+            onPressed: di<EventManager>().loadMoviesCommand.run,
+            child: const Text('Retry'),
+          ),
+        ),
+      );
+    }
+
+    final movies = result.data ?? const <Event>[];
+
     return ScrollConfiguration(
       // scrollbars: false stops the automatic desktop scrollbar,
       // so you don't get two of them (yours plus the default).
@@ -120,15 +160,10 @@ class _MovieCarouselState extends State<MovieCarousel> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.only(bottom: 16),
             // room for the thumb
-            itemCount: 8,
+            itemCount: movies.length,
             itemBuilder: (context, index) => Padding(
               padding: const EdgeInsets.only(right: 16.0),
-              child: _movie(
-                Image.asset('movie_social_dilemma.png'),
-                "The Social Dilemma",
-                "\$15",
-                context,
-              ),
+              child: _movie(movies[index], context),
             ),
           ),
         ),
@@ -136,8 +171,9 @@ class _MovieCarouselState extends State<MovieCarousel> {
     );
   }
 
-  Widget _movie(Image image, String movie, String price, BuildContext context) {
+  Widget _movie(Event movie, BuildContext context) {
     final theme = Theme.of(context);
+    final imageUrl = movie.screening?.imageUrl;
     return InkWell(
       onTap: () {
         Navigator.of(
@@ -146,9 +182,16 @@ class _MovieCarouselState extends State<MovieCarousel> {
       },
       child: Column(
         children: [
-          image,
-          Text(movie, style: theme.textTheme.displaySmall),
-          Text(price, style: theme.textTheme.titleLarge),
+          imageUrl != null
+              ? Image.network(
+                  imageUrl,
+                  // Fall back to the bundled poster if the download fails.
+                  errorBuilder: (context, error, stackTrace) =>
+                      Image.network('movie_social_dilemma.png'),
+                )
+              : Image.asset('movie_social_dilemma.png'),
+          Text(movie.name, style: theme.textTheme.displaySmall),
+          // TODO: show price once the event query joins its ticket product.
         ],
       ),
     );
