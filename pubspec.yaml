@@ -45,6 +45,7 @@ dependencies:
   result_dart: ^2.2.0
   uuid: ^4.6.0
   supabase_codegen_flutter: ^3.0.1
+  ticketcher: ^2.3.0
 
 dev_dependencies:
   flutter_test:
