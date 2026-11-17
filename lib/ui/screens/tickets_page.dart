@@ -176,9 +176,11 @@ class _MovieCarouselState extends State<MovieCarousel> {
     final imageUrl = movie.screening?.imageUrl;
     return InkWell(
       onTap: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (context) => MovieOverview()));
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) => MovieOverview(movie: movie),
+          ),
+        );
       },
       child: Column(
         children: [
