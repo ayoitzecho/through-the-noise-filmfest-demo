@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
@@ -21,7 +22,7 @@ class PaymentSuccesssPage extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(64.0),
       child: Column(
-        crossAxisAlignment: .start,
+        crossAxisAlignment: .center,
         children: [
           Text("Thank you", style: text.displayLarge),
           Text(
@@ -41,11 +42,18 @@ class PaymentSuccesssPage extends StatelessWidget {
             "View your tickets here",
             text.titleLarge?.copyWith(decoration: .underline),
             () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (context) => const TicketsPage()),
+              MaterialPageRoute<void>(
+                builder: (context) => const TicketsPage(),
+              ),
             ),
           ),
           const SizedBox(height: 48),
-          Text("Donate to our cause", style: text.displayLarge),
+          InkWell(
+            onTap: () {
+              launchUrl(Uri.parse("https://newslit.org/"));
+            },
+            child: Text("Donate to our cause", style: text.displayLarge),
+          ),
           const SizedBox(height: 48),
           _link(
             "Click Here To Return To The Homepage.",
