@@ -16,6 +16,9 @@ import '../theme/festival_colors.dart';
 /// Width / height of assets/seat.svg (viewBox 131 x 90).
 const _seatAspect = 131 / 90;
 
+/// Demo layout: an aisle runs between this row and the next.
+const _aisleAfterRow = 2;
+
 /// Gray from the seat artwork; used for available seats.
 const _availableGray = Color(0xFF75787B);
 
@@ -142,11 +145,18 @@ class _SeatMapView extends StatelessWidget {
     // gets about 55% of the window's height.
     final heightBudget = MediaQuery.sizeOf(context).height * 0.55;
 
+    // The aisle takes one row's worth of height, if the theater has rows
+    // on both sides of it.
+    final hasAisle =
+        rowNums.any((r) => r <= _aisleAfterRow) &&
+        rowNums.any((r) => r > _aisleAfterRow);
+    final rowSlots = rowNums.length + (hasAisle ? 1 : 0);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // One "cell" per seat; half a cell extra for the shifted rows.
         final cellByWidth = constraints.maxWidth / (columns + 0.5);
-        final cellByHeight = heightBudget / rowNums.length * _seatAspect;
+        final cellByHeight = heightBudget / rowSlots * _seatAspect;
         final cell = cellByWidth < cellByHeight ? cellByWidth : cellByHeight;
         final seatWidth = cell * 0.85;
         final rowHeight = cell / _seatAspect;
@@ -159,7 +169,10 @@ class _SeatMapView extends StatelessWidget {
               painter: _ScreenArcPainter(color: colors.day1),
             ),
             SizedBox(height: cell * 0.5),
-            for (final rowNum in rowNums)
+            for (final rowNum in rowNums) ...[
+              // Aisle: an empty row's height before the first row past it.
+              if (hasAisle && rowNum == rowNums.firstWhere((r) => r > _aisleAfterRow))
+                SizedBox(height: rowHeight),
               SizedBox(
                 width: mapWidth,
                 height: rowHeight,
@@ -182,6 +195,7 @@ class _SeatMapView extends StatelessWidget {
                   ],
                 ),
               ),
+            ],
           ],
         );
       },
