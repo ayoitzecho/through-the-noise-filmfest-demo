@@ -10,17 +10,22 @@ class SchedulePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(children: [TitleBar(), _content(context), BottomBar()]),
+      body: SingleChildScrollView(
+        child: Column(children: [TitleBar(), _content(context), BottomBar()]),
+      ),
     );
   }
 
   Widget _content(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      children: [
-        Text("Schedule", style: theme.textTheme.displayLarge),
-        Schedule(),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 32.0),
+      child: Column(
+        children: [
+          Text("Schedule", style: theme.textTheme.displayLarge),
+          Schedule(),
+        ],
+      ),
     );
   }
 }

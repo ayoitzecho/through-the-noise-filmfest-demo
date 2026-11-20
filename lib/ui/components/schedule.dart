@@ -1,95 +1,165 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_it/flutter_it.dart';
 
-class Schedule extends StatelessWidget {
+import '../../data/models/event.dart';
+import '../../data/models/festival_schedule.dart';
+import '../../managers/event_manager.dart';
+import '../../utils/festival_time.dart';
+import '../theme/festival_colors.dart';
+
+/// Festival schedule: one row per day, with the date on the left and that
+/// day's events on the right.
+class Schedule extends WatchingWidget {
   const Schedule({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final testDate = DateTime.utc(2026, 3, 27, 21, 0, 0);
-    return _scheduleDay(testDate, Color(0xFF62B5E5), "Opening Night", [
-      _scheduleItem(
-        "Opening Ceremony",
-        testDate,
-        "IPIC Theater",
-        null,
-        context,
-      ),
-    ]);
-  }
+    callOnce((_) => di<EventManager>().loadScheduleCommand.run());
 
-  Widget _scheduleDay(
-    DateTime date,
-    Color color,
-    String? description,
-    List<Widget> items,
-  ) {
-    return Row(
+    registerHandler(
+      select: (EventManager m) => m.loadScheduleCommand.errors,
+      handler: (context, error, _) {
+        if (error == null) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load the schedule')),
+        );
+      },
+    );
+
+    final result = watchValue(
+      (EventManager m) => m.loadScheduleCommand.results,
+    );
+
+    if (result.isRunning) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (result.hasError) {
+      return Center(
+        child: TextButton(
+          onPressed: di<EventManager>().loadScheduleCommand.run,
+          child: const Text('Retry'),
+        ),
+      );
+    }
+
+    final days = (result.data ?? FestivalSchedule.empty).days;
+    final colors = Theme.of(context).extension<FestivalColors>()!;
+
+    return Column(
       children: [
-        Flexible(
-          flex: 1,
-          child: Container(
-            decoration: BoxDecoration(color: color),
-            child: Column(
-              mainAxisAlignment: .center,
+        for (var i = 0; i < days.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: _ScheduleDayRow(day: days[i], color: colors.dayColor(i)),
+          ),
+      ],
+    );
+  }
+}
+
+class _ScheduleDayRow extends StatelessWidget {
+  const _ScheduleDayRow({required this.day, required this.color});
+
+  final ScheduleDay day;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<FestivalColors>()!;
+
+    // One table row per day: the date cell uses `fill` so it stretches to the
+    // height of the events column, which sizes the row. Unlike IntrinsicHeight,
+    // this needs no extra measuring pass.
+    return Table(
+      columnWidths: const {0: FlexColumnWidth(1), 1: FlexColumnWidth(3)},
+      children: [
+        TableRow(
+          children: [
+            TableCell(
+              verticalAlignment: TableCellVerticalAlignment.fill,
+              child: Container(
+                color: color,
+                padding: const EdgeInsets.all(16),
+                alignment: Alignment.center,
+                child: Text(
+                  formatFestivalDay(day.date),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineLarge?.copyWith(
+                    color: colors.onDay,
+                  ),
+                ),
+              ),
+            ),
+            Column(
               children: [
-                Text("${date.month}/${date.day}"),
-                Text(description ?? ""),
+                for (final event in day.events) _ScheduleItem(event: event),
               ],
             ),
-          ),
-        ),
-        Flexible(
-          flex: 3,
-          child: Column(
-            mainAxisAlignment: .spaceAround,
-            children: List.from(items),
-          ),
+          ],
         ),
       ],
     );
   }
+}
 
-  Widget _scheduleItem(
-    String title,
-    DateTime time,
-    String location,
-    String? description,
-    BuildContext context,
-  ) {
+/// One event row. ExpansionTile supplies the rotating arrow, the expand and
+/// collapse animation, and the open/closed state.
+class _ScheduleItem extends StatelessWidget {
+  const _ScheduleItem({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final localTime = time.toLocal();
-    return Container(
-      decoration: BoxDecoration(color: Color(0xFFD0D3D4)),
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Row(
-          mainAxisAlignment: .spaceAround,
+    final colors = theme.extension<FestivalColors>()!;
+    final description = event.description;
+    final textStyle = theme.textTheme.headlineSmall?.copyWith(
+      color: colors.onScheduleItem,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, bottom: 4),
+      child: ExpansionTile(
+        // The key keeps each tile's open/closed state with its event.
+        key: PageStorageKey(event.id),
+        title: Row(
           children: [
-            Text(
-              title,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: Color(0xFF2D2926),
-              ),
+            Expanded(flex: 3, child: Text(event.name, style: textStyle)),
+            Expanded(
+              flex: 2,
+              child: Text(formatFestivalTime(event.startsAt), style: textStyle),
             ),
-            Text(
-              "${localTime.hour}:${localTime.minute} EST",
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: Color(0xFF2D2926),
-              ),
-            ),
-            Text(
-              location,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: Color(0xFF2D2926),
-              ),
-            ),
-            IconButton(
-              onPressed: () {},
-              icon: Icon(Icons.arrow_downward),
-              color: Color(0xFF2D2926),
+            Expanded(
+              flex: 2,
+              child: Text(event.location?.name ?? 'TBA', style: textStyle),
             ),
           ],
         ),
+        backgroundColor: colors.scheduleItem,
+        collapsedBackgroundColor: colors.scheduleItem,
+        iconColor: colors.onScheduleItem,
+        collapsedIconColor: colors.onScheduleItem,
+        // ExpansionTile draws divider lines when open by default; remove them.
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            description == null || description.isEmpty
+                ? 'No description provided.'
+                : description,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.onScheduleItem,
+            ),
+          ),
+        ],
       ),
     );
   }

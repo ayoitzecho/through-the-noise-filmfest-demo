@@ -8,6 +8,7 @@ import 'package:through_the_noise_demo/data/services/supabase_api_calls.dart';
 import 'package:through_the_noise_demo/data/services/supabase_storage_calls.dart';
 import 'package:through_the_noise_demo/managers/event_manager.dart';
 import 'package:through_the_noise_demo/ui/screens/home_page.dart';
+import 'package:through_the_noise_demo/ui/theme/festival_colors.dart';
 
 final getIt = GetIt.instance;
 final theme = ThemeData(
@@ -33,6 +34,7 @@ final theme = ThemeData(
     surface: Color(0xFF2D2926),
     surfaceContainer: Color(0xFF1C1F2A),
   ),
+  extensions: const [FestivalColors.standard],
   textTheme: TextTheme(
     displayLarge: GoogleFonts.bebasNeue(),
     displayMedium: GoogleFonts.bebasNeue(),
