@@ -5,6 +5,7 @@ import '../../data/models/event.dart';
 import '../../data/models/festival_schedule.dart';
 import '../../managers/event_manager.dart';
 import '../../utils/festival_time.dart';
+import '../screens/movie_overview.dart';
 import '../theme/festival_colors.dart';
 
 /// Festival schedule: one row per day, with the date on the left and that
@@ -122,45 +123,63 @@ class _ScheduleItem extends StatelessWidget {
       color: colors.onScheduleItem,
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 4),
-      child: ExpansionTile(
-        // The key keeps each tile's open/closed state with its event.
-        key: PageStorageKey(event.id),
-        title: Row(
-          children: [
-            Expanded(flex: 3, child: Text(event.name, style: textStyle)),
-            Expanded(
-              flex: 2,
-              child: Text(formatFestivalTime(event.startsAt), style: textStyle),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(event.location?.name ?? 'TBA', style: textStyle),
-            ),
-          ],
-        ),
-        backgroundColor: colors.scheduleItem,
-        collapsedBackgroundColor: colors.scheduleItem,
-        iconColor: colors.onScheduleItem,
-        collapsedIconColor: colors.onScheduleItem,
-        // ExpansionTile draws divider lines when open by default; remove them.
-        shape: const Border(),
-        collapsedShape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+    return ExpansionTile(
+      // The key keeps each tile's open/closed state with its event.
+      key: PageStorageKey(event.id),
+      title: Row(
         children: [
-          Text(
-            description == null || description.isEmpty
-                ? 'No description provided.'
-                : description,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: colors.onScheduleItem,
-            ),
+          Expanded(flex: 3, child: Text(event.name, style: textStyle)),
+          Expanded(
+            flex: 2,
+            child: Text(formatFestivalTime(event.startsAt), style: textStyle),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(event.location?.name ?? 'TBA', style: textStyle),
           ),
         ],
       ),
+      backgroundColor: colors.scheduleItem,
+      collapsedBackgroundColor: colors.scheduleItem,
+      iconColor: colors.onScheduleItem,
+      collapsedIconColor: colors.onScheduleItem,
+      // ExpansionTile draws divider lines when open by default; remove them.
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          description == null || description.isEmpty
+              ? 'No description provided.'
+              : description,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: colors.onScheduleItem,
+          ),
+        ),
+        // Only movies have an overview page to link to.
+        if (event.isMovie) ...[
+          const SizedBox(height: 8.0),
+          InkWell(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => MovieOverview(movie: event),
+                ),
+              );
+            },
+            child: Text(
+              "Learn more",
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: const Color(0xFF0000FF),
+                decoration: TextDecoration.underline,
+                decorationColor: const Color(0xFF0000FF),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
