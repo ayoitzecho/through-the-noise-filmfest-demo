@@ -2,6 +2,7 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:result_dart/result_dart.dart';
 
 import '../models/event.dart';
+import '../models/seat_map.dart';
 import '../services/supabase_api_calls.dart';
 import '../services/supabase_storage_calls.dart';
 import 'event_repository.dart';
@@ -30,6 +31,17 @@ class SupabaseEventRepository implements EventRepository {
   AsyncResult<Event> getEvent(String id) async {
     try {
       return Success(_withImageUrl(await _api.getEvent(id)));
+    } on Exception catch (e) {
+      return Failure(e);
+    }
+  }
+
+  @override
+  AsyncResult<SeatMap> getSeatMap(String eventId) async {
+    try {
+      final seats = await _api.getSeats(eventId);
+      final reserved = await _api.getReservedSeatIds(eventId);
+      return Success(SeatMap(seats: seats, reservedSeatIds: reserved));
     } on Exception catch (e) {
       return Failure(e);
     }

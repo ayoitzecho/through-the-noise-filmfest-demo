@@ -4,6 +4,7 @@ import 'package:through_the_noise_demo/ui/components/ticket_button.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
+import 'seat_selection_page.dart';
 
 class MovieOverview extends StatelessWidget {
   final Event movie;
@@ -52,7 +53,13 @@ class MovieOverview extends StatelessWidget {
             style: theme.textTheme.headlineLarge,
           ),
           SizedBox(height: 16.0),
-          ticketButton("Buy Tickets", () {}),
+          ticketButton("Buy Tickets", () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) => SeatSelectionPage(movie: movie),
+              ),
+            );
+          }),
         ],
       ),
     );

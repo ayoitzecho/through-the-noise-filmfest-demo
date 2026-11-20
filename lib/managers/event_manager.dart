@@ -3,6 +3,7 @@ import 'package:flutter_it/flutter_it.dart';
 
 import '../data/models/event.dart';
 import '../data/models/festival_schedule.dart';
+import '../data/models/seat_map.dart';
 import '../data/repos/event_repository.dart';
 import '../utils/festival_time.dart';
 
@@ -85,8 +86,15 @@ class EventManager {
     return FestivalSchedule(days: days, omitted: omitted);
   }
 
+  /// Loads the seat map for one event. The parameter is the event ID.
+  late final loadSeatMapCommand = Command.createAsync<String, SeatMap>(
+    (eventId) async => (await _repo.getSeatMap(eventId)).getOrThrow(),
+    initialValue: SeatMap.empty,
+  );
+
   void dispose() {
     loadMoviesCommand.dispose();
     loadScheduleCommand.dispose();
+    loadSeatMapCommand.dispose();
   }
 }

@@ -62,6 +62,15 @@ final class SupabaseApiCalls {
     return rows.map(Seat.fromJson).toList();
   }
 
+  /// IDs of the seats already on a ticket for [eventId].
+  Future<Set<String>> getReservedSeatIds(String eventId) async {
+    final rows = await _db
+        .from('ticket_seat')
+        .select('seat_id, ticket!inner(event_id)')
+        .eq('ticket.event_id', eventId);
+    return rows.map((r) => r['seat_id'] as String).toSet();
+  }
+
   /// Returns null if the signed-in user has no cart yet.
   Future<Cart?> getCart() async {
     final userId = _auth.currentUser!.id;
