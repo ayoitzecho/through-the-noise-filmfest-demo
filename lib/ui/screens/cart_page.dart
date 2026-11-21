@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/cart_item.dart';
 import '../components/ticket_button.dart';
 import '../components/title_bar.dart';
-import 'checkout_page.dart';
+import '../router.dart';
 
 class CartPage extends StatelessWidget {
   const CartPage({super.key});
@@ -35,11 +36,7 @@ class CartPage extends StatelessWidget {
           _totalRow(context),
           ticketButton(
             "Purchase Tickets",
-            () => {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (context) => CheckoutPage()),
-              ),
-            },
+            () => context.go(Routes.checkout),
           ),
         ],
       ),

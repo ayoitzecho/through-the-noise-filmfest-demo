@@ -9,4 +9,7 @@ abstract class EventRepository {
 
   /// Seats at the event's location and which are reserved for this event.
   AsyncResult<SeatMap> getSeatMap(String eventId);
+
+  /// Reserves [seatIds] for [eventId] as one ticket; returns the ticket ID.
+  AsyncResult<String> createTicket(String eventId, Set<String> seatIds);
 }

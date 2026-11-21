@@ -6,12 +6,20 @@ import '../data/models/festival_schedule.dart';
 import '../data/models/seat_map.dart';
 import '../data/repos/event_repository.dart';
 import '../utils/festival_time.dart';
+import 'auth_manager.dart';
 
 /// Event-related logic the UI can watch and trigger.
 class EventManager {
-  EventManager({EventRepository? repo}) : _repo = repo ?? di<EventRepository>();
+  EventManager({EventRepository? repo, AuthManager? auth})
+    : _repo = repo ?? di<EventRepository>(),
+      _auth = auth ?? di<AuthManager>();
 
   final EventRepository _repo;
+  final AuthManager _auth;
+
+  /// Loads one event by ID, e.g. when a movie page is opened from its URL.
+  Future<Event> fetchEvent(String id) async =>
+      (await _repo.getEvent(id)).getOrThrow();
 
   /// Length of the festival in days. Events outside this window are omitted.
   static const festivalLengthDays = 3;
@@ -92,7 +100,21 @@ class EventManager {
     initialValue: SeatMap.empty,
   );
 
+  /// Posts the selected seats for an event as one ticket. Fails if nothing
+  /// is selected, sign-in fails, or Supabase returns no ticket.
+  late final createTicketCommand =
+      Command.createAsyncNoResult<({String eventId, Set<String> seatIds})>(
+        (p) async {
+          if (p.seatIds.isEmpty) throw Exception('Select at least one seat.');
+          // The background sign-in may have failed or still be running;
+          // this waits for it or retries, and throws a readable error.
+          await _auth.ensureSignedIn();
+          (await _repo.createTicket(p.eventId, p.seatIds)).getOrThrow();
+        },
+      );
+
   void dispose() {
+    createTicketCommand.dispose();
     loadMoviesCommand.dispose();
     loadScheduleCommand.dispose();
     loadSeatMapCommand.dispose();

@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:text_scroll/text_scroll.dart';
-import 'package:through_the_noise_demo/ui/screens/cart_page.dart';
-import 'package:through_the_noise_demo/ui/screens/events_page.dart';
-import 'package:through_the_noise_demo/ui/screens/schedule_page.dart';
 
-import '../screens/about_page.dart';
-import '../screens/home_page.dart';
-import '../screens/tickets_page.dart';
+import '../router.dart';
 
 class TitleBar extends StatelessWidget {
   const TitleBar({super.key});
@@ -25,57 +21,37 @@ class TitleBar extends StatelessWidget {
               children: [
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (context) => HomePage()),
-                    );
+                    context.go(Routes.home);
                   },
                   child: Image.asset('logo_image.png', height: 120),
                 ),
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => AboutPage(),
-                      ),
-                    );
+                    context.go(Routes.about);
                   },
                   child: Text("About", style: theme.textTheme.titleLarge),
                 ),
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => EventsPage(),
-                      ),
-                    );
+                    context.go(Routes.events);
                   },
                   child: Text("Events", style: theme.textTheme.titleLarge),
                 ),
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => SchedulePage(),
-                      ),
-                    );
+                    context.go(Routes.schedule);
                   },
                   child: Text("Schedule", style: theme.textTheme.titleLarge),
                 ),
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => TicketsPage(),
-                      ),
-                    );
+                    context.go(Routes.tickets);
                   },
                   child: Text("Tickets", style: theme.textTheme.titleLarge),
                 ),
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (context) => CartPage()),
-                    );
+                    context.go(Routes.cart);
                   },
                   child: Icon(Icons.shopping_cart),
                 ),

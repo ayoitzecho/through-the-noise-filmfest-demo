@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:through_the_noise_demo/ui/components/ticket_button.dart';
 
 import '../../data/models/event.dart';
@@ -11,6 +13,7 @@ import '../../data/models/seat_map.dart';
 import '../../managers/event_manager.dart';
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
+import '../router.dart';
 import '../theme/festival_colors.dart';
 
 /// Width / height of assets/seat.svg (viewBox 131 x 90).
@@ -59,20 +62,76 @@ class SeatSelectionPage extends WatchingWidget {
       },
     );
 
+    // Seats picked on this page. createOnce keeps one notifier for the life
+    // of the page and disposes it when the page closes.
+    final selection = createOnce(() => ValueNotifier<Set<String>>({}));
+    final selectedIds = watch(selection).value;
+
+    registerHandler(
+      select: (EventManager m) => m.createTicketCommand.errors,
+      handler: (context, error, _) {
+        if (error == null) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_errorMessage(error.error))),
+        );
+      },
+    );
+
+    // The command notifies only when it completes without an error.
+    registerHandler(
+      select: (EventManager m) => m.createTicketCommand,
+      handler: (context, _, _) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Seats added to cart')));
+        context.go(Routes.home);
+      },
+    );
+
     final result = watchValue((EventManager m) => m.loadSeatMapCommand.results);
+    final isPosting = watchValue(
+      (EventManager m) => m.createTicketCommand.isRunning,
+    );
+
+    void toggleSeat(Seat seat) {
+      final next = {...selection.value};
+      if (!next.remove(seat.id)) next.add(seat.id);
+      selection.value = next;
+    }
+
+    void addToCart() {
+      if (isPosting) return;
+      di<EventManager>().createTicketCommand.run((
+        eventId: movie.id,
+        seatIds: selection.value,
+      ));
+    }
 
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
-          children: [TitleBar(), _content(context, result), BottomBar()],
+          children: [
+            TitleBar(),
+            _content(context, result, selectedIds, toggleSeat, addToCart),
+            BottomBar(),
+          ],
         ),
       ),
     );
   }
 
+  /// Text for a snackbar: drops Dart's "Exception: " prefix.
+  static String _errorMessage(Object error) => switch (error) {
+    PostgrestException(:final message) => message,
+    _ => error.toString().replaceFirst('Exception: ', ''),
+  };
+
   Widget _content(
     BuildContext context,
     CommandResult<String?, SeatMap> result,
+    Set<String> selectedIds,
+    void Function(Seat) onSeatTap,
+    VoidCallback onAddToCart,
   ) {
     final theme = Theme.of(context);
 
@@ -88,7 +147,11 @@ class SeatSelectionPage extends WatchingWidget {
         child: const Text('Retry'),
       );
     } else {
-      seatArea = _SeatMapView(seatMap: result.data ?? SeatMap.empty);
+      seatArea = _SeatMapView(
+        seatMap: result.data ?? SeatMap.empty,
+        selectedIds: selectedIds,
+        onSeatTap: onSeatTap,
+      );
     }
 
     return Padding(
@@ -102,11 +165,12 @@ class SeatSelectionPage extends WatchingWidget {
           const SizedBox(height: 32),
           const _SeatLegend(),
           const SizedBox(height: 32),
-          ticketButton("Add to Cart", () {
-            // Waits for seat to be added to user's cart (remotely)
-            // SUCCESS: Navigates to home page
-            // FAILURE: Display error message (empty selection, database error)
-          }),
+          ticketButton(
+            selectedIds.isEmpty
+                ? "Add to Cart"
+                : "Add ${selectedIds.length} to Cart",
+            onAddToCart,
+          ),
           const SizedBox(height: 32),
         ],
       ),
@@ -118,9 +182,15 @@ class SeatSelectionPage extends WatchingWidget {
 /// pattern (odd-numbered rows shifted right by half a seat). Seats are sized
 /// so the whole map fits in the window without scrolling.
 class _SeatMapView extends StatelessWidget {
-  const _SeatMapView({required this.seatMap});
+  const _SeatMapView({
+    required this.seatMap,
+    required this.selectedIds,
+    required this.onSeatTap,
+  });
 
   final SeatMap seatMap;
+  final Set<String> selectedIds;
+  final void Function(Seat) onSeatTap;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +241,8 @@ class _SeatMapView extends StatelessWidget {
             SizedBox(height: cell * 0.5),
             for (final rowNum in rowNums) ...[
               // Aisle: an empty row's height before the first row past it.
-              if (hasAisle && rowNum == rowNums.firstWhere((r) => r > _aisleAfterRow))
+              if (hasAisle &&
+                  rowNum == rowNums.firstWhere((r) => r > _aisleAfterRow))
                 SizedBox(height: rowHeight),
               SizedBox(
                 width: mapWidth,
@@ -179,14 +250,17 @@ class _SeatMapView extends StatelessWidget {
                 child: Row(
                   children: [
                     if (rowNum.isOdd) SizedBox(width: cell / 2),
-                    for (var p = minPos; p <= maxPos; p++)
+                    for (int p = minPos; p <= maxPos; p++)
                       SizedBox(
                         width: cell,
                         child: switch (rows[rowNum]![p]) {
                           final seat? => Center(
-                            child: _SeatIcon(
+                            child: _SeatButton(
                               width: seatWidth,
-                              color: _statusOf(seat).color(colors),
+                              status: _statusOf(seat),
+                              onTap: seatMap.isReserved(seat)
+                                  ? null
+                                  : () => onSeatTap(seat),
                             ),
                           ),
                           null => null, // gap: no seat at this position
@@ -204,8 +278,56 @@ class _SeatMapView extends StatelessWidget {
 
   SeatStatus _statusOf(Seat seat) {
     if (seatMap.isReserved(seat)) return SeatStatus.reserved;
+    if (selectedIds.contains(seat.id)) return SeatStatus.selected;
     if (seat.isHandicap) return SeatStatus.handicap;
     return SeatStatus.available;
+  }
+}
+
+/// A tappable seat. Hovering tints it yellow as a preview only; its
+/// [status] (and so the selection) changes only when it is tapped.
+/// A null [onTap] (reserved seats) disables both tap and hover.
+class _SeatButton extends StatefulWidget {
+  const _SeatButton({
+    required this.width,
+    required this.status,
+    required this.onTap,
+  });
+
+  final double width;
+  final SeatStatus status;
+  final VoidCallback? onTap;
+
+  @override
+  State<_SeatButton> createState() => _SeatButtonState();
+}
+
+class _SeatButtonState extends State<_SeatButton> {
+  bool _hovered = false;
+
+  @override
+  void didUpdateWidget(_SeatButton old) {
+    super.didUpdateWidget(old);
+    // A seat that became reserved should drop any hover tint.
+    if (widget.onTap == null) _hovered = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<FestivalColors>()!;
+    final shown = _hovered ? SeatStatus.selected : widget.status;
+
+    return InkWell(
+      onTap: widget.onTap,
+      onHover: widget.onTap == null
+          ? null
+          : (hovered) => setState(() => _hovered = hovered),
+      // Only the seat itself changes color; no Material highlight box.
+      hoverColor: Colors.transparent,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      child: _SeatIcon(width: widget.width, color: shown.color(colors)),
+    );
   }
 }
 

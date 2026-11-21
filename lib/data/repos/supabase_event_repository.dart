@@ -47,6 +47,21 @@ class SupabaseEventRepository implements EventRepository {
     }
   }
 
+  @override
+  AsyncResult<String> createTicket(String eventId, Set<String> seatIds) async {
+    try {
+      final ticketId = await _api.createTicket(eventId, seatIds);
+      if (ticketId == null) {
+        return Failure(Exception('Supabase returned no ticket.'));
+      }
+      return Success(ticketId);
+    } on Exception catch (e) {
+      return Failure(e);
+    } on StateError catch (e) {
+      return Failure(Exception(e.message));
+    }
+  }
+
   /// Resolves the screening's stored bucket path into a loadable URL.
   Event _withImageUrl(Event event) {
     final screening = event.screening;

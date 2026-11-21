@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
-import 'tickets_page.dart';
+import '../router.dart';
 
 class PaymentSuccesssPage extends StatelessWidget {
   const PaymentSuccesssPage({super.key});
@@ -41,11 +42,7 @@ class PaymentSuccesssPage extends StatelessWidget {
           _link(
             "View your tickets here",
             text.titleLarge?.copyWith(decoration: .underline),
-            () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (context) => const TicketsPage(),
-              ),
-            ),
+            () => context.go(Routes.tickets),
           ),
           const SizedBox(height: 48),
           InkWell(
@@ -62,7 +59,7 @@ class PaymentSuccesssPage extends StatelessWidget {
               fontStyle: .italic,
               decoration: .underline,
             ),
-            () => Navigator.of(context).popUntil((route) => route.isFirst),
+            () => context.go(Routes.home),
           ),
         ],
       ),

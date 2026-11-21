@@ -2,13 +2,14 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/models/event.dart';
 import '../../managers/event_manager.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
-import 'movie_overview.dart';
+import '../router.dart';
 
 class TicketsPage extends StatelessWidget {
   const TicketsPage({super.key});
@@ -175,13 +176,7 @@ class _MovieCarouselState extends State<MovieCarousel> {
     final theme = Theme.of(context);
     final imageUrl = movie.screening?.imageUrl;
     return InkWell(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (context) => MovieOverview(movie: movie),
-          ),
-        );
-      },
+      onTap: () => context.go(Routes.movie(movie.id), extra: movie),
       child: Column(
         children: [
           imageUrl != null

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:go_router/go_router.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
-import 'home_page.dart';
+import '../router.dart';
 
 /// Page shows when user navigates to an invalid page
 class Error404 extends StatelessWidget {
@@ -24,11 +25,7 @@ class Error404 extends StatelessWidget {
         Text("404", style: theme.textTheme.displayLarge),
         Text("Page not found", style: theme.textTheme.headlineLarge),
         ElevatedButton(
-          onPressed: () {
-            Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (context) => HomePage()));
-          },
+          onPressed: () => context.go(Routes.home),
           child: Text("Go back home"),
         ),
       ],

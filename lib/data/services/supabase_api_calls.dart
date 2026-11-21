@@ -71,6 +71,38 @@ final class SupabaseApiCalls {
     return rows.map((r) => r['seat_id'] as String).toSet();
   }
 
+  /// Creates one ticket for [eventId] holding all of [seatIds] and returns
+  /// its ID, or null if Supabase returned no row. Throws [StateError] if no
+  /// user is signed in.
+  Future<String?> createTicket(String eventId, Set<String> seatIds) async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Sign in to reserve seats.');
+
+    final ticket = await _db
+        .from('ticket')
+        .insert({
+          'event_id': eventId,
+          'user_id': user.id,
+          'reserved_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .select('id')
+        .maybeSingle();
+    final ticketId = ticket?['id'] as String?;
+    if (ticketId == null) return null;
+
+    try {
+      await _db.from('ticket_seat').insert([
+        for (final seatId in seatIds)
+          {'ticket_id': ticketId, 'seat_id': seatId},
+      ]);
+    } catch (_) {
+      // Don't leave a ticket with no seats behind.
+      await _db.from('ticket').delete().eq('id', ticketId);
+      rethrow;
+    }
+    return ticketId;
+  }
+
   /// Returns null if the signed-in user has no cart yet.
   Future<Cart?> getCart() async {
     final userId = _auth.currentUser!.id;

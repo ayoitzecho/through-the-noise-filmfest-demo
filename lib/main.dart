@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:get_it/get_it.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,8 +7,10 @@ import 'package:through_the_noise_demo/data/repos/event_repository.dart';
 import 'package:through_the_noise_demo/data/repos/supabase_event_repository.dart';
 import 'package:through_the_noise_demo/data/services/supabase_api_calls.dart';
 import 'package:through_the_noise_demo/data/services/supabase_storage_calls.dart';
+import 'package:through_the_noise_demo/data/services/turnstile_service.dart';
+import 'package:through_the_noise_demo/managers/auth_manager.dart';
 import 'package:through_the_noise_demo/managers/event_manager.dart';
-import 'package:through_the_noise_demo/ui/screens/home_page.dart';
+import 'package:through_the_noise_demo/ui/router.dart';
 import 'package:through_the_noise_demo/ui/theme/festival_colors.dart';
 
 final getIt = GetIt.instance;
@@ -56,6 +59,9 @@ final theme = ThemeData(
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // URLs like /about instead of /#/about. Production hosting must serve
+  // index.html for every path.
+  usePathUrlStrategy();
 
   await Supabase.initialize(
     url: "https://alrredmofclplpaezvua.supabase.co",
@@ -63,6 +69,10 @@ void main() async {
   );
 
   configureDependencies();
+
+  // Not awaited: the app opens right away. A failure only matters once the
+  // user tries to add seats, which re-checks sign-in.
+  getIt<AuthManager>().signInInBackground();
 
   runApp(const MyApp());
 }
@@ -78,6 +88,8 @@ void configureDependencies() {
   getIt.registerLazySingleton<SupabaseStorageCalls>(
     () => SupabaseStorageCalls(),
   );
+  getIt.registerLazySingleton<TurnstileService>(() => TurnstileService());
+  getIt.registerLazySingleton<AuthManager>(() => AuthManager());
   getIt.registerLazySingleton<EventRepository>(() => SupabaseEventRepository());
   getIt.registerLazySingleton<EventManager>(
     () => EventManager(),
@@ -91,11 +103,11 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Flutter Demo',
       theme: theme,
       debugShowCheckedModeBanner: false,
-      home: const HomePage(),
+      routerConfig: appRouter,
     );
   }
 }

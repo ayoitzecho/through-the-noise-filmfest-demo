@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/models/event.dart';
 import '../../data/models/festival_schedule.dart';
 import '../../managers/event_manager.dart';
 import '../../utils/festival_time.dart';
-import '../screens/movie_overview.dart';
+import '../router.dart';
 import '../theme/festival_colors.dart';
 
 /// Festival schedule: one row per day, with the date on the left and that
@@ -162,13 +163,7 @@ class _ScheduleItem extends StatelessWidget {
         if (event.isMovie) ...[
           const SizedBox(height: 8.0),
           InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (context) => MovieOverview(movie: event),
-                ),
-              );
-            },
+            onTap: () => context.go(Routes.movie(event.id), extra: event),
             child: Text(
               "Learn more",
               style: theme.textTheme.bodyMedium?.copyWith(

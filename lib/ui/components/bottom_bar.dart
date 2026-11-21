@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../screens/about_page.dart';
+import '../router.dart';
 
 class BottomBar extends StatelessWidget {
   @Preview(name: "Bottom Bar")
@@ -24,13 +25,7 @@ class BottomBar extends StatelessWidget {
               spacing: 24.0,
               children: [
                 InkWell(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => AboutPage(),
-                      ),
-                    );
-                  },
+                  onTap: () => context.go(Routes.about),
                   child: Text("About"),
                 ),
                 InkWell(onTap: () {}, child: Text("Join Our Team")),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:through_the_noise_demo/ui/screens/payment_success_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../components/bottom_bar.dart';
 import '../components/ticket_button.dart';
 import '../components/title_bar.dart';
+import '../router.dart';
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
@@ -374,9 +375,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       nameOnCard: _nameOnCard.text.trim(),
     );
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (context) => PaymentSuccesssPage()),
-    );
+    context.go(Routes.paymentSuccess);
   }
 }
 
