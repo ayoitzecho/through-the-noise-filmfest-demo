@@ -89,9 +89,6 @@ class SeatSelectionPage extends WatchingWidget {
     );
 
     final result = watchValue((EventManager m) => m.loadSeatMapCommand.results);
-    final isPosting = watchValue(
-      (EventManager m) => m.createTicketCommand.isRunning,
-    );
 
     void toggleSeat(Seat seat) {
       final next = {...selection.value};
@@ -99,20 +96,12 @@ class SeatSelectionPage extends WatchingWidget {
       selection.value = next;
     }
 
-    void addToCart() {
-      if (isPosting) return;
-      di<EventManager>().createTicketCommand.run((
-        eventId: movie.id,
-        seatIds: selection.value,
-      ));
-    }
-
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
           children: [
             TitleBar(),
-            _content(context, result, selectedIds, toggleSeat, addToCart),
+            _content(context, result, selectedIds, toggleSeat),
             BottomBar(),
           ],
         ),
@@ -131,7 +120,6 @@ class SeatSelectionPage extends WatchingWidget {
     CommandResult<String?, SeatMap> result,
     Set<String> selectedIds,
     void Function(Seat) onSeatTap,
-    VoidCallback onAddToCart,
   ) {
     final theme = Theme.of(context);
 
@@ -165,11 +153,16 @@ class SeatSelectionPage extends WatchingWidget {
           const SizedBox(height: 32),
           const _SeatLegend(),
           const SizedBox(height: 32),
-          ticketButton(
-            selectedIds.isEmpty
+          // The error snackbar and the success navigation stay in the
+          // registerHandlers above; the button only reflects the state.
+          TicketButton(
+            command: di<EventManager>().createTicketCommand,
+            param: (eventId: movie.id, seatIds: selectedIds),
+            label: selectedIds.isEmpty
                 ? "Add to Cart"
                 : "Add ${selectedIds.length} to Cart",
-            onAddToCart,
+            runningLabel: "Adding...",
+            errorLabel: "Try Again",
           ),
           const SizedBox(height: 32),
         ],

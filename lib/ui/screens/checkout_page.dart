@@ -91,7 +91,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 const SizedBox(height: 48),
                 _paymentSection(context),
                 const SizedBox(height: 48),
-                Center(child: ticketButton("Purchase tickets", _submit)),
+                // TODO(backend): once payCommand exists, switch to
+                // TicketButton(command: ..., runningLabel: 'Paying...').
+                Center(
+                  child: TicketButton.tap(
+                    label: "Purchase tickets",
+                    onTap: _submit,
+                  ),
+                ),
               ],
             ),
           ),

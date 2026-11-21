@@ -34,9 +34,9 @@ class CartPage extends StatelessWidget {
           ),
           _cartItems(context),
           _totalRow(context),
-          ticketButton(
-            "Purchase Tickets",
-            () => context.go(Routes.checkout),
+          TicketButton.tap(
+            label: "Purchase Tickets",
+            onTap: () => context.go(Routes.checkout),
           ),
         ],
       ),

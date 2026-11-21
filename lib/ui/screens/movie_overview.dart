@@ -54,9 +54,9 @@ class MovieOverview extends StatelessWidget {
             style: theme.textTheme.headlineLarge,
           ),
           SizedBox(height: 16.0),
-          ticketButton(
-            "Buy Tickets",
-            () => context.go(Routes.seats(movie.id), extra: movie),
+          TicketButton.tap(
+            label: "Buy Tickets",
+            onTap: () => context.go(Routes.seats(movie.id), extra: movie),
           ),
         ],
       ),
