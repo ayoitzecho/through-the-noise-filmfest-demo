@@ -103,6 +103,7 @@ class _TicketButtonState<TParam, TResult>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final dataLabel = widget.dataLabel;
     Widget idle([String? text]) =>
         _TicketFace(label: text ?? widget.label, onTap: _run);
@@ -118,10 +119,17 @@ class _TicketButtonState<TParam, TResult>
       whileRunning: (context, _, _) =>
           _TicketFace(label: widget.runningLabel, onTap: null),
       onError: (context, error, _, _) => _ranHere
-          ? _TicketFace(
-              label: widget.errorLabel ?? widget.label,
-              onTap: _run,
-              isError: true,
+          ? Column(
+              children: [
+                _TicketFace(
+                  label: widget.errorLabel ?? widget.label,
+                  onTap: _run,
+                ),
+                Text(
+                  error.toString(),
+                  style: theme.textTheme.bodyLarge?.copyWith(color: Colors.red),
+                ),
+              ],
             )
           : idle(),
     );
@@ -130,15 +138,10 @@ class _TicketButtonState<TParam, TResult>
 
 /// The ticket artwork. A null [onTap] disables it (used while running).
 class _TicketFace extends StatelessWidget {
-  const _TicketFace({
-    required this.label,
-    required this.onTap,
-    this.isError = false,
-  });
+  const _TicketFace({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback? onTap;
-  final bool isError;
 
   @override
   Widget build(BuildContext context) {
@@ -155,9 +158,7 @@ class _TicketFace extends StatelessWidget {
           notchRadius: 0.0,
           decoration: TicketcherDecoration(
             backgroundColor: const Color(0xFF1C1F2A),
-            border: Border.all(
-              color: isError ? theme.colorScheme.secondary : Colors.white,
-            ),
+            border: Border.all(color: Colors.white),
             borderRadius: .zero,
             punchHoles: [
               PunchHole(alignment: Alignment.centerRight, radius: 32),
