@@ -1,6 +1,8 @@
 import 'package:flutter_it/flutter_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/event.dart';
+
 /// Turns object paths in the `movie_images` bucket into URLs the app can load.
 final class SupabaseStorageCalls {
   SupabaseStorageCalls({SupabaseStorageClient? storage})
@@ -19,6 +21,14 @@ final class SupabaseStorageCalls {
     final path = _toObjectPath(objectPath);
     if (path.startsWith('http')) return path;
     return _storage.from(_bucket).getPublicUrl(path);
+  }
+
+  /// Fills in the screening poster's loadable URL from its stored path.
+  Event withPosterUrl(Event event) {
+    final screening = event.screening;
+    final path = screening?.imagePath;
+    if (screening == null || path == null || path.isEmpty) return event;
+    return event.withScreening(screening.withImageUrl(publicUrl(path)));
   }
 
   String _toObjectPath(String value) {

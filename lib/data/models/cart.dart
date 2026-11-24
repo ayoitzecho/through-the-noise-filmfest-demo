@@ -7,6 +7,8 @@ class CartItem {
 
   const CartItem({required this.id, required this.productId, this.product});
 
+  /// The pass/seat-type part of a product only fills in if the select embeds
+  /// `product(..., pass(id), seat_type(id))`.
   factory CartItem.fromJson(Map<String, dynamic> json) => CartItem(
     id: json['id'] as String,
     productId: json['product_id'] as String,
@@ -17,10 +19,13 @@ class CartItem {
 }
 
 class Cart {
-  final String id;
+  /// Null for [none]: the user has no cart row yet.
+  final String? id;
   final List<CartItem> items;
 
   const Cart({required this.id, required this.items});
+
+  static const none = Cart(id: null, items: []);
 
   int get totalCents =>
       items.fold(0, (sum, item) => sum + (item.product?.priceCents ?? 0));

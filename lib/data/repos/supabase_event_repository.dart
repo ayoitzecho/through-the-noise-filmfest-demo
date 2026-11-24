@@ -63,12 +63,5 @@ class SupabaseEventRepository implements EventRepository {
   }
 
   /// Resolves the screening's stored bucket path into a loadable URL.
-  Event _withImageUrl(Event event) {
-    final screening = event.screening;
-    final path = screening?.imagePath;
-    if (screening == null || path == null || path.isEmpty) return event;
-    return event.withScreening(
-      screening.withImageUrl(_storage.publicUrl(path)),
-    );
-  }
+  Event _withImageUrl(Event event) => _storage.withPosterUrl(event);
 }

@@ -8,7 +8,10 @@ import 'package:through_the_noise_demo/data/repos/supabase_event_repository.dart
 import 'package:through_the_noise_demo/data/services/supabase_api_calls.dart';
 import 'package:through_the_noise_demo/data/services/supabase_storage_calls.dart';
 import 'package:through_the_noise_demo/data/services/turnstile_service.dart';
+import 'package:through_the_noise_demo/data/repos/cart_repository.dart';
+import 'package:through_the_noise_demo/data/repos/supabase_cart_repository.dart';
 import 'package:through_the_noise_demo/managers/auth_manager.dart';
+import 'package:through_the_noise_demo/managers/cart_manager.dart';
 import 'package:through_the_noise_demo/managers/event_manager.dart';
 import 'package:through_the_noise_demo/ui/router.dart';
 import 'package:through_the_noise_demo/ui/theme/festival_colors.dart';
@@ -91,6 +94,11 @@ void configureDependencies() {
   getIt.registerLazySingleton<TurnstileService>(() => TurnstileService());
   getIt.registerLazySingleton<AuthManager>(() => AuthManager());
   getIt.registerLazySingleton<EventRepository>(() => SupabaseEventRepository());
+  getIt.registerLazySingleton<CartRepository>(() => SupabaseCartRepository());
+  getIt.registerLazySingleton<CartManager>(
+    () => CartManager(),
+    dispose: (m) => m.dispose(),
+  );
   getIt.registerLazySingleton<EventManager>(
     () => EventManager(),
     dispose: (m) => m.dispose(),

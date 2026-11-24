@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/cart.dart';
 import '../models/event.dart';
+import '../models/reserved_ticket.dart';
 import '../models/seat.dart';
 
 /// Talks to Supabase and converts rows into data models.
@@ -71,12 +72,17 @@ final class SupabaseApiCalls {
     return rows.map((r) => r['seat_id'] as String).toSet();
   }
 
-  /// Creates one ticket for [eventId] holding all of [seatIds] and returns
-  /// its ID, or null if Supabase returned no row. Throws [StateError] if no
-  /// user is signed in.
+  /// Reserves [seatIds] for [eventId] as one ticket and adds each seat to the
+  /// user's cart as its seat type's product. Returns the ticket ID, or null
+  /// if Supabase returned no ticket row. Throws [StateError] if no user is
+  /// signed in.
   Future<String?> createTicket(String eventId, Set<String> seatIds) async {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Sign in to reserve seats.');
+
+    // Price every seat before reserving anything.
+    final seatProducts = await _seatProductIds(seatIds);
+    final cartId = await _getOrCreateCartId(user.id);
 
     final ticket = await _db
         .from('ticket')
@@ -95,17 +101,57 @@ final class SupabaseApiCalls {
         for (final seatId in seatIds)
           {'ticket_id': ticketId, 'seat_id': seatId},
       ]);
+      await addCartItems(cartId, [
+        for (final seatId in seatIds) seatProducts[seatId]!,
+      ]);
     } catch (_) {
-      // Don't leave a ticket with no seats behind.
-      await _db.from('ticket').delete().eq('id', ticketId);
+      // Don't leave a half-made reservation behind.
+      await deleteTicket(ticketId);
       rethrow;
     }
     return ticketId;
   }
 
-  /// Returns null if the signed-in user has no cart yet.
+  /// The `seat_type` product (the price) of each seat in [seatIds].
+  Future<Map<String, String>> _seatProductIds(Set<String> seatIds) async {
+    final seats = await _db
+        .from('seat')
+        .select('id, seat_type(product_id)')
+        .inFilter('id', seatIds.toList());
+    // Decoded JSON objects are Map<String, dynamic>, never Map<String,
+    // String>. `seat_type` is null when that table isn't readable (RLS), and
+    // `product_id` is a nullable column, so skip seats without a price.
+    final products = <String, String>{
+      for (final seat in seats)
+        if ((seat['seat_type'] as Map<String, dynamic>?)?['product_id']
+            case final String productId)
+          seat['id'] as String: productId,
+    };
+    // Check here, before anything is reserved, rather than failing on a
+    // missing entry halfway through createTicket.
+    if (products.length != seatIds.length) {
+      throw Exception("Some of these seats don't have a price yet.");
+    }
+    return products;
+  }
+
+  Future<String> _getOrCreateCartId(String userId) async {
+    final existing = await _db
+        .from('cart')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle();
+    if (existing != null) return existing['id'] as String;
+    // user_id defaults to auth.uid().
+    final created = await _db.from('cart').insert({}).select('id').single();
+    return created['id'] as String;
+  }
+
+  /// The signed-in user's cart, or null if they have none yet (or aren't
+  /// signed in). Each product says whether it's a pass or a seat type.
   Future<Cart?> getCart() async {
-    final userId = _auth.currentUser!.id;
+    final userId = _auth.currentUser?.id;
+    if (userId == null) return null;
 
     final row = await _db
         .from('cart')
@@ -114,7 +160,7 @@ final class SupabaseApiCalls {
       cart_item(
         id,
         product_id,
-        product(id, name, price_cents)
+        product(id, name, price_cents, pass(id), seat_type(id))
       )
     ''')
         .eq('user_id', userId)
@@ -122,11 +168,44 @@ final class SupabaseApiCalls {
     return row == null ? null : Cart.fromJson(row);
   }
 
-  Future<void> postCartItem(String cartId, String productId) async {
-    await _db.from('cart_item').insert({
-      'cart_id': cartId,
-      'product_id': productId,
-    });
+  /// The signed-in user's tickets with their event and seats, newest first.
+  Future<List<ReservedTicket>> getReservedTickets() async {
+    final userId = _auth.currentUser?.id;
+    if (userId == null) return const [];
+
+    final rows = await _db
+        .from('ticket')
+        .select('''
+      id,
+      reserved_at,
+      event($_eventColumns),
+      ticket_seat(
+        seat(id, row, position, is_handicap, seat_type(id, name, product_id))
+      )
+    ''')
+        .eq('user_id', userId)
+        .order('reserved_at', ascending: false);
+    return rows.map(ReservedTicket.fromJson).toList();
+  }
+
+  /// Adds one `cart_item` per entry of [productIds] (repeats allowed).
+  Future<void> addCartItems(String cartId, List<String> productIds) async {
+    if (productIds.isEmpty) return;
+    await _db.from('cart_item').insert([
+      for (final productId in productIds)
+        {'cart_id': cartId, 'product_id': productId},
+    ]);
+  }
+
+  Future<void> deleteCartItems(List<String> cartItemIds) async {
+    if (cartItemIds.isEmpty) return;
+    await _db.from('cart_item').delete().inFilter('id', cartItemIds);
+  }
+
+  /// Releases a reservation: its seats, then the ticket itself.
+  Future<void> deleteTicket(String ticketId) async {
+    await _db.from('ticket_seat').delete().eq('ticket_id', ticketId);
+    await _db.from('ticket').delete().eq('id', ticketId);
   }
 
   /*
