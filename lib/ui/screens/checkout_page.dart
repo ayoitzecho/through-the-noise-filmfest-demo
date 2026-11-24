@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_it/flutter_it.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/services/stripe/stripe_service.dart';
+import '../../managers/checkout_manager.dart';
 import '../components/bottom_bar.dart';
 import '../components/ticket_button.dart';
 import '../components/title_bar.dart';
 import '../router.dart';
 
-class CheckoutPage extends StatefulWidget {
+/// Contact and billing details are our own form; the card is entered in
+/// Stripe's own UI (Payment Element on web, PaymentSheet on mobile), so
+/// card numbers never pass through this app.
+class CheckoutPage extends WatchingStatefulWidget {
   const CheckoutPage({super.key});
 
   @override
@@ -31,12 +37,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _state = TextEditingController();
   final _zip = TextEditingController();
 
-  // Payment
-  final _cardNumber = TextEditingController();
-  final _expiration = TextEditingController();
-  final _securityCode = TextEditingController();
-  final _nameOnCard = TextEditingController();
-
   List<TextEditingController> get _controllers => [
     _email,
     _phone,
@@ -48,10 +48,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     _city,
     _state,
     _zip,
-    _cardNumber,
-    _expiration,
-    _securityCode,
-    _nameOnCard,
   ];
 
   @override
@@ -64,6 +60,30 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   @override
   Widget build(BuildContext context) {
+    // A fresh PaymentIntent on every visit: the cart may have changed.
+    callOnce((_) => di<CheckoutManager>().startCheckoutCommand.run());
+
+    registerHandler(
+      select: (CheckoutManager m) => m.startCheckoutCommand.errors,
+      handler: (context, error, _) {
+        if (error == null) return;
+        _showError(context, error.error);
+      },
+    );
+    // TicketButton shows the pay error under the button; this listener is
+    // the local handler its CommandBuilder requires.
+    registerHandler(
+      select: (CheckoutManager m) => m.payCommand.errors,
+      handler: (context, error, _) {
+        if (error != null) debugPrint('Payment failed: ${error.error}');
+      },
+    );
+    // Stripe accepted the payment.
+    registerHandler(
+      select: (CheckoutManager m) => m.payCommand,
+      handler: (context, _, _) => context.go(Routes.paymentSuccess),
+    );
+
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(children: [TitleBar(), _content(context), BottomBar()]),
@@ -91,12 +111,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 const SizedBox(height: 48),
                 _paymentSection(context),
                 const SizedBox(height: 48),
-                // TODO(backend): once payCommand exists, switch to
-                // TicketButton(command: ..., runningLabel: 'Paying...').
                 Center(
-                  child: TicketButton.tap(
+                  child: TicketButton(
+                    command: di<CheckoutManager>().payCommand,
+                    param: (
+                      customer: _customer(),
+                      returnUrl: Uri.base
+                          .resolve(Routes.paymentSuccess)
+                          .toString(),
+                    ),
+                    beforeRun: _validate,
                     label: "Purchase tickets",
-                    onTap: _submit,
+                    runningLabel: "Paying...",
                   ),
                 ),
               ],
@@ -186,52 +212,47 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Widget _paymentSection(BuildContext context) {
-    return _section(context, "Payment", [
-      _field(
-        _cardNumber,
-        "Card Number",
-        keyboardType: TextInputType.number,
-        autofillHints: const [AutofillHints.creditCardNumber],
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(19),
-          _CardNumberFormatter(),
-        ],
-        validator: _validateCardNumber,
-      ),
-      _row([
-        _field(
-          _expiration,
-          "Expiration Date (MM/YY)",
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.creditCardExpirationDate],
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(4),
-            _ExpirationFormatter(),
-          ],
-          validator: _validateExpiration,
+    final theme = Theme.of(context);
+    final command = di<CheckoutManager>().startCheckoutCommand;
+    const loading = Center(child: CircularProgressIndicator());
+
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Text("Payment", style: theme.textTheme.headlineLarge),
+        const SizedBox(height: 16),
+        CommandBuilder<void, PaymentIntentInfo?>(
+          command: command,
+          onData: (context, intent, _) => Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              Text(
+                "Total: \$${(intent!.amountCents / 100).toStringAsFixed(2)}",
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 16),
+              // Keyed on the client secret: a new PaymentIntent needs a
+              // new form.
+              KeyedSubtree(
+                key: ValueKey(intent.clientSecret),
+                child: di<StripeService>().paymentForm(intent.clientSecret),
+              ),
+            ],
+          ),
+          // Before the first run finishes there's no intent yet.
+          onNullData: (context, _) => loading,
+          whileRunning: (context, _, _) => loading,
+          // The snackbar comes from the errors handler in build(), which is
+          // also the local handler CommandBuilder asserts on.
+          onError: (context, _, _, _) => Center(
+            child: TextButton(
+              onPressed: command.run,
+              child: const Text("Couldn't load payment. Try again"),
+            ),
+          ),
         ),
-        _field(
-          _securityCode,
-          "Security Code",
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.creditCardSecurityCode],
-          obscureText: true,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(4),
-          ],
-          validator: _validateSecurityCode,
-        ),
-      ]),
-      _field(
-        _nameOnCard,
-        "Name on Card",
-        autofillHints: const [AutofillHints.creditCardName],
-        textInputAction: TextInputAction.done,
-      ),
-    ]);
+      ],
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -314,113 +335,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return ok ? null : "Enter a valid ZIP code";
   }
 
-  static String? _validateCardNumber(String? value) {
-    final digits = value!.replaceAll(' ', '');
-    if (digits.length < 13 || !_luhn(digits)) {
-      return "Enter a valid card number";
-    }
-    return null;
-  }
-
-  static String? _validateExpiration(String? value) {
-    final match = RegExp(r'^(\d{2})/(\d{2})$').firstMatch(value!);
-    if (match == null) return "Use MM/YY";
-    final month = int.parse(match.group(1)!);
-    final year = 2000 + int.parse(match.group(2)!);
-    if (month < 1 || month > 12) return "Invalid month";
-    final now = DateTime.now();
-    // Card is valid through the last day of its expiration month.
-    if (DateTime(year, month + 1).isBefore(DateTime(now.year, now.month + 1))) {
-      return "Card has expired";
-    }
-    return null;
-  }
-
-  static String? _validateSecurityCode(String? value) {
-    return value!.length >= 3 ? null : "Enter a valid security code";
-  }
-
-  static bool _luhn(String digits) {
-    var sum = 0;
-    var doubleIt = false;
-    for (var i = digits.length - 1; i >= 0; i--) {
-      var d = int.parse(digits[i]);
-      if (doubleIt) {
-        d *= 2;
-        if (d > 9) d -= 9;
-      }
-      sum += d;
-      doubleIt = !doubleIt;
-    }
-    return sum % 10 == 0;
-  }
-
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
 
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  /// Runs before [CheckoutManager.payCommand]; a false return stops it.
+  bool _validate() => _formKey.currentState?.validate() ?? false;
 
-    // TODO(backend): hand these off to a CheckoutManager command, e.g.
-    //   di<CheckoutManager>().payCommand.run(details);
-    // ignore: unused_local_variable
-    final details = (
+  CustomerDetails _customer() {
+    String join(List<String> parts) =>
+        parts.map((p) => p.trim()).where((p) => p.isNotEmpty).join(', ');
+    return (
       email: _email.text.trim(),
       phone: _phone.text.trim(),
-      country: _country.text.trim(),
-      firstName: _firstName.text.trim(),
-      lastName: _lastName.text.trim(),
-      address: _address.text.trim(),
-      unit: _unit.text.trim(),
-      city: _city.text.trim(),
-      state: _state.text.trim(),
-      zip: _zip.text.trim(),
-      cardNumber: _cardNumber.text.replaceAll(' ', ''),
-      expiration: _expiration.text,
-      securityCode: _securityCode.text,
-      nameOnCard: _nameOnCard.text.trim(),
-    );
-
-    context.go(Routes.paymentSuccess);
-  }
-}
-
-/// Groups card digits as `1234 5678 9012 3456`.
-class _CardNumberFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text;
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && i % 4 == 0) buffer.write(' ');
-      buffer.write(digits[i]);
-    }
-    final text = buffer.toString();
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+      name: '${_firstName.text.trim()} ${_lastName.text.trim()}'.trim(),
+      address: join([
+        _address.text,
+        _unit.text,
+        _city.text,
+        '${_state.text.trim()} ${_zip.text.trim()}',
+        _country.text,
+      ]),
     );
   }
-}
 
-/// Inserts the slash in `MM/YY` as the user types.
-class _ExpirationFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text;
-    final text = digits.length > 2
-        ? '${digits.substring(0, 2)}/${digits.substring(2)}'
-        : digits;
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
+  void _showError(BuildContext context, Object? error) {
+    final message = error.toString().replaceFirst('Exception: ', '');
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }

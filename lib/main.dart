@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:get_it/get_it.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,7 +12,9 @@ import 'package:through_the_noise_demo/data/services/turnstile_service.dart';
 import 'package:through_the_noise_demo/data/repos/cart_repository.dart';
 import 'package:through_the_noise_demo/data/repos/supabase_cart_repository.dart';
 import 'package:through_the_noise_demo/managers/auth_manager.dart';
+import 'package:through_the_noise_demo/data/services/stripe/stripe_service.dart';
 import 'package:through_the_noise_demo/managers/cart_manager.dart';
+import 'package:through_the_noise_demo/managers/checkout_manager.dart';
 import 'package:through_the_noise_demo/managers/event_manager.dart';
 import 'package:through_the_noise_demo/ui/router.dart';
 import 'package:through_the_noise_demo/ui/theme/festival_colors.dart';
@@ -66,10 +69,20 @@ void main() async {
   // index.html for every path.
   usePathUrlStrategy();
 
+  await dotenv.load();
+
   await Supabase.initialize(
     url: "https://alrredmofclplpaezvua.supabase.co",
     publishableKey: "sb_publishable_Q1PN3VBUFt9mp_R1z0WsTA_TeRzSCYf",
   );
+
+  // Pass the key at build/run time, e.g.
+  //   flutter run -d chrome --dart-define=STRIPE_PUBLISHABLE_KEY=pk_test_...
+  // A publishable key is safe in the client; the secret key is not, and
+  // lives only in the create-payment-intent Edge Function.
+  final stripeKey = dotenv.get('STRIPE_PUBLISHABLE_KEY');
+  assert(stripeKey.isNotEmpty, 'Missing --dart-define=STRIPE_PUBLISHABLE_KEY');
+  await StripeService.initialise(stripeKey);
 
   configureDependencies();
 
@@ -86,6 +99,8 @@ void configureDependencies() {
   getIt.registerSingleton<SupabaseStorageClient>(
     Supabase.instance.client.storage,
   );
+  getIt.registerSingleton<FunctionsClient>(Supabase.instance.client.functions);
+  getIt.registerLazySingleton<StripeService>(() => StripeService());
 
   getIt.registerLazySingleton<SupabaseApiCalls>(() => SupabaseApiCalls());
   getIt.registerLazySingleton<SupabaseStorageCalls>(
@@ -101,6 +116,10 @@ void configureDependencies() {
   );
   getIt.registerLazySingleton<EventManager>(
     () => EventManager(),
+    dispose: (m) => m.dispose(),
+  );
+  getIt.registerLazySingleton<CheckoutManager>(
+    () => CheckoutManager(),
     dispose: (m) => m.dispose(),
   );
 }

@@ -25,6 +25,7 @@ class TicketButton<TParam, TResult> extends StatefulWidget {
     this.runningLabel = 'Working...',
     this.errorLabel,
     this.dataLabel,
+    this.beforeRun,
   }) : onTap = null;
 
   /// A button for a plain callback. The callback runs inside a sync command
@@ -37,7 +38,8 @@ class TicketButton<TParam, TResult> extends StatefulWidget {
        param = null,
        runningLabel = '',
        errorLabel = null,
-       dataLabel = null;
+       dataLabel = null,
+       beforeRun = null;
 
   final Command<TParam, TResult>? command;
   final VoidCallback? onTap;
@@ -55,6 +57,10 @@ class TicketButton<TParam, TResult> extends StatefulWidget {
   /// Builds the label from the command's latest result, for commands that
   /// return data. Without it, [label] is shown whenever the command is idle.
   final String Function(TResult data)? dataLabel;
+
+  /// Called on tap, before the command runs. Return false to skip the run,
+  /// e.g. when a form doesn't validate.
+  final bool Function()? beforeRun;
 
   @override
   State<TicketButton<TParam, TResult>> createState() =>
@@ -97,6 +103,7 @@ class _TicketButtonState<TParam, TResult>
       widget.command ?? _tapCommand! as Command<TParam, TResult>;
 
   void _run() {
+    if (widget.beforeRun?.call() == false) return;
     _ranHere = true;
     _command.run(widget.param);
   }
