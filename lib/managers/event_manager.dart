@@ -103,15 +103,17 @@ class EventManager {
   /// Posts the selected seats for an event as one ticket. Fails if nothing
   /// is selected, sign-in fails, or Supabase returns no ticket.
   late final createTicketCommand =
-      Command.createAsyncNoResult<({String eventId, Set<String> seatIds})>(
-        (p) async {
-          if (p.seatIds.isEmpty) throw Exception('Select at least one seat.');
-          // The background sign-in may have failed or still be running;
-          // this waits for it or retries, and throws a readable error.
-          await _auth.ensureSignedIn();
-          (await _repo.createTicket(p.eventId, p.seatIds)).getOrThrow();
-        },
-      );
+      Command.createAsyncNoResult<({String eventId, Set<String> seatIds})>((
+        p,
+      ) async {
+        if (p.seatIds.isEmpty) {
+          throw Exception('Please select at least one seat.');
+        }
+        // The background sign-in may have failed or still be running;
+        // this waits for it or retries, and throws a readable error.
+        await _auth.ensureSignedIn();
+        (await _repo.createTicket(p.eventId, p.seatIds)).getOrThrow();
+      });
 
   void dispose() {
     createTicketCommand.dispose();

@@ -71,9 +71,8 @@ class SeatSelectionPage extends WatchingWidget {
       select: (EventManager m) => m.createTicketCommand.errors,
       handler: (context, error, _) {
         if (error == null) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_errorMessage(error.error))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_errorMessage(error.error))));
       },
     );
 
@@ -81,9 +80,8 @@ class SeatSelectionPage extends WatchingWidget {
     registerHandler(
       select: (EventManager m) => m.createTicketCommand,
       handler: (context, _, _) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Seats added to cart')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Seats added to cart')));
         context.go(Routes.home);
       },
     );
@@ -162,7 +160,7 @@ class SeatSelectionPage extends WatchingWidget {
                 ? "Add to Cart"
                 : "Add ${selectedIds.length} to Cart",
             runningLabel: "Adding...",
-            errorLabel: "Try Again",
+            errorLabel: "Add to Cart",
           ),
           const SizedBox(height: 32),
         ],

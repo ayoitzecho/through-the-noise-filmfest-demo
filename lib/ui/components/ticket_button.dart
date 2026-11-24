@@ -126,7 +126,7 @@ class _TicketButtonState<TParam, TResult>
                   onTap: _run,
                 ),
                 Text(
-                  error.toString(),
+                  error.toString().replaceFirst('Exception: ', ''),
                   style: theme.textTheme.bodyLarge?.copyWith(color: Colors.red),
                 ),
               ],
