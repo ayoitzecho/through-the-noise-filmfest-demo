@@ -94,7 +94,7 @@ class StripeService {
       // The function returns { error: "..." } with a message safe to show.
       final details = e.details;
       final message = details is Map ? details['error'] : null;
-      throw Exception(message ?? 'Could not start the payment.');
+      throw Exception(message ?? 'Something went wrong with the payment.');
     }
   }
 
