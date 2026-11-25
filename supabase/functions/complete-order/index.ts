@@ -1,19 +1,26 @@
 // Turns a successful Stripe payment into an order and returns its
 // confirmation number.
 //
-// The app calls this after Stripe confirms the payment (or after Stripe
-// redirects back to /payment-success). It never trusts the app's word that
-// the payment worked: it asks Stripe for the PaymentIntent's status itself.
+// The app calls this right after Stripe confirms the payment (or after
+// Stripe redirects back to /payment-success). It never trusts the app's word
+// that the payment worked: it asks Stripe for the PaymentIntent's status.
+//
+// Every order gets a magic link: checkout runs on an anonymous session, so
+// the order and its tickets are moved to the account for the buyer's email
+// (created if needed), and the confirmation email carries a Supabase Auth
+// magic link that signs in to that account. The email itself is sent by the
+// email worker (tools/email_worker), which picks up orders whose
+// `email_sent_at` is null.
 //
 // Safe to call more than once: `order.payment_intent_id` is unique, so a
 // repeat call returns the existing order instead of creating another.
 //
 // Request body: { paymentIntentId }
 // Response:     { orderNumber, subtotalCents, taxCents, totalCents, email,
-//                 createdAt }
+//                 magicLinkEmail, createdAt }
 
 import Stripe from "npm:stripe@19.3.1";
-import { createClient } from "npm:@supabase/supabase-js@2.119.0";
+import { createClient, type User } from "npm:@supabase/supabase-js@2.119.0";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   apiVersion: "2025-11-17.clover" as Stripe.LatestApiVersion,
@@ -46,7 +53,8 @@ function projectKey(newVar: string, legacyVar: string): string {
 }
 
 const ORDER_COLUMNS =
-  "order_number, subtotal_cents, tax_cents, total_cents, email, created_at";
+  "order_number, subtotal_cents, tax_cents, total_cents, email, " +
+  "magic_link_email, created_at";
 
 type OrderRow = {
   order_number: number;
@@ -54,6 +62,7 @@ type OrderRow = {
   tax_cents: number;
   total_cents: number;
   email: string | null;
+  magic_link_email: string;
   created_at: string;
 };
 
@@ -64,8 +73,15 @@ function toResponse(order: OrderRow) {
     taxCents: order.tax_cents,
     totalCents: order.total_cents,
     email: order.email,
+    magicLinkEmail: order.magic_link_email,
     createdAt: order.created_at,
   });
+}
+
+/** The app's origin (e.g. http://localhost:62628), if it looks like one. */
+function appOrigin(req: Request): string | null {
+  const origin = req.headers.get("Origin");
+  return origin && /^https?:\/\/[^/\s]+$/.test(origin) ? origin : null;
 }
 
 Deno.serve(async (req) => {
@@ -79,11 +95,12 @@ Deno.serve(async (req) => {
     projectKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY"),
     { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } },
   );
-  // Secret key: the only way to write `order` (it has no insert policy).
+  // Secret key: writes `order` (no insert policy), manages auth users, and
+  // moves tickets to the buyer's account.
   const admin = createClient(
     url,
     projectKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY"),
-    { auth: { persistSession: false } },
+    { auth: { persistSession: false, autoRefreshToken: false } },
   );
 
   const { data: { user } } = await supabase.auth.getUser();
@@ -94,15 +111,8 @@ Deno.serve(async (req) => {
     return json({ error: "Missing payment." }, 400);
   }
 
-  // Already completed (a refresh of the success page, or a retry)?
-  const existing = await admin
-    .from("order")
-    .select(ORDER_COLUMNS)
-    .eq("payment_intent_id", paymentIntentId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (existing.data) return toResponse(existing.data as OrderRow);
-
+  // The PaymentIntent records who paid; only they can complete it. (The
+  // order itself may belong to a different account afterwards, see below.)
   let intent: Stripe.PaymentIntent;
   try {
     intent = await stripe.paymentIntents.retrieve(paymentIntentId);
@@ -112,11 +122,28 @@ Deno.serve(async (req) => {
   if (intent.metadata.user_id !== user.id) {
     return json({ error: "Payment not found." }, 404);
   }
+
+  // Already completed (a refresh of the success page, or a retry)?
+  const existing = await admin
+    .from("order")
+    .select(ORDER_COLUMNS)
+    .eq("payment_intent_id", intent.id)
+    .maybeSingle();
+  if (existing.data) return toResponse(existing.data as OrderRow);
+
   if (intent.status !== "succeeded") {
     return json({ error: "This payment hasn't completed yet." }, 409);
   }
 
-  // Snapshot what was bought, then empty the cart.
+  // --- Who owns the order, and who the magic link signs in as ----------
+  let owner: User;
+  try {
+    owner = await orderOwner(admin, user, intent.receipt_email);
+  } catch (e) {
+    return json({ error: (e as Error).message }, 400);
+  }
+
+  // Snapshot what was bought before emptying the cart.
   const { data: cart } = await supabase
     .from("cart")
     .select("id, cart_item(id, product(id, name, price_cents))")
@@ -136,14 +163,16 @@ Deno.serve(async (req) => {
     .from("order")
     .upsert(
       {
-        user_id: user.id,
+        user_id: owner.id,
         payment_intent_id: intent.id,
         subtotal_cents: Number(intent.metadata.subtotal_cents ?? intent.amount),
         tax_cents: Number(intent.metadata.tax_cents ?? 0),
         total_cents: intent.amount_received || intent.amount,
         currency: intent.currency,
         postal_code: intent.metadata.zip || null,
-        email: intent.receipt_email,
+        email: intent.receipt_email ?? owner.email,
+        magic_link_email: owner.email,
+        app_origin: appOrigin(req),
         items,
       },
       // A concurrent call may have just inserted it; keep that one.
@@ -153,23 +182,61 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (error) return json({ error: error.message }, 500);
 
-  let order = inserted as OrderRow | null;
-  if (!order) {
-    // Lost the race: read the row the other call wrote.
+  if (!inserted) {
+    // Lost the race: return the row the other call wrote.
     const again = await admin
       .from("order")
       .select(ORDER_COLUMNS)
       .eq("payment_intent_id", intent.id)
       .single();
-    order = again.data as OrderRow;
-  } else if (cartItems.length) {
-    // Paid seats keep their tickets; the cart already ignores tickets whose
-    // cart items are gone.
+    return toResponse(again.data as OrderRow);
+  }
+
+  // Paid: empty the cart. Paid seats keep their tickets, and the cart page
+  // already ignores tickets whose cart items are gone.
+  if (cartItems.length) {
     await supabase
       .from("cart_item")
       .delete()
       .in("id", cartItems.map((i) => i.id));
   }
+  // Move the anonymous session's tickets to the buyer's account, so the
+  // magic link shows them. Every ticket left on that session is paid: the
+  // ones still in a cart were just paid for, and removing a cart line
+  // deletes its ticket.
+  if (owner.id !== user.id) {
+    await admin.from("ticket").update({ user_id: owner.id }).eq("user_id", user.id);
+  }
 
-  return toResponse(order);
+  return toResponse(inserted as OrderRow);
 });
+
+/**
+ * The account an order belongs to, which always has an email for the magic
+ * link:
+ * - a signed-in user with an email owns their own order;
+ * - otherwise (the usual anonymous checkout) the account for the email
+ *   entered at checkout, created if it doesn't exist yet.
+ */
+async function orderOwner(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  user: User,
+  receiptEmail: string | null,
+): Promise<User> {
+  if (!user.is_anonymous && user.email) return user;
+  if (!receiptEmail) throw new Error("An email address is required to complete the order.");
+
+  // generateLink finds the user for this email, or creates one (email not
+  // yet confirmed; clicking the magic link confirms it). The link it returns
+  // is discarded: the email worker generates a fresh one when it sends the
+  // email, so no live login link is ever stored.
+  const { data, error } = await admin.auth.admin.generateLink({
+    type: "magiclink",
+    email: receiptEmail,
+  });
+  if (error || !data?.user) {
+    throw new Error(error?.message ?? "Couldn't set up the account for this order.");
+  }
+  return data.user as User;
+}

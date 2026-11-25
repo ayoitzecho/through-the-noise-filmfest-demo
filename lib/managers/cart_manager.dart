@@ -60,9 +60,7 @@ class CartManager {
 
   Future<CartContents> _fetch() async {
     final cart = (await _repo.getCart()).getOrThrow();
-    final hasSeats = cart.items.any(
-      (i) => i.product?.kind != ProductKind.pass,
-    );
+    final hasSeats = cart.items.any((i) => i.product?.kind != ProductKind.pass);
     final tickets = hasSeats
         ? (await _repo.getReservedTickets()).getOrThrow()
         : const <ReservedTicket>[];
@@ -78,10 +76,7 @@ class CartManager {
   /// every one of its seats. Newest tickets are matched first, so older,
   /// already-purchased tickets (whose cart items are gone) are left out.
   @visibleForTesting
-  static CartContents buildContents(
-    Cart cart,
-    List<ReservedTicket> tickets,
-  ) {
+  static CartContents buildContents(Cart cart, List<ReservedTicket> tickets) {
     final products = <String, Product>{};
     final passItems = <String, List<String>>{}; // productId -> cart item IDs
     final seatItems = <String, List<String>>{};
@@ -122,7 +117,10 @@ class CartManager {
           seats: ticket.seats,
           reservedAt: ticket.reservedAt,
           cartItemIds: [for (final id in needed) seatItems[id]!.removeLast()],
-          totalCents: needed.fold(0, (sum, id) => sum + products[id]!.priceCents),
+          totalCents: needed.fold(
+            0,
+            (sum, id) => sum + products[id]!.priceCents,
+          ),
         ),
       );
     }

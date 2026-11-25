@@ -32,6 +32,11 @@ abstract final class Routes {
   static const checkout = '/checkout';
   static const paymentSuccess = '/payment-success';
 
+  /// The success page for one payment. Uses the same `payment_intent`
+  /// query parameter Stripe adds when it redirects back to [paymentSuccess].
+  static String paymentSuccessFor(String paymentIntentId) =>
+      '$paymentSuccess?payment_intent=$paymentIntentId';
+
   static String movie(String eventId) => '/movies/$eventId';
   static String seats(String eventId) => '/movies/$eventId/seats';
 }
@@ -48,7 +53,9 @@ final appRouter = GoRouter(
     GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutPage()),
     GoRoute(
       path: Routes.paymentSuccess,
-      builder: (_, _) => const PaymentSuccesssPage(),
+      builder: (_, state) => PaymentSuccesssPage(
+        paymentIntentId: state.uri.queryParameters['payment_intent'],
+      ),
     ),
     GoRoute(
       path: '/movies/:eventId',

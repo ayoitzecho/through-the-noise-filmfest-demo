@@ -79,9 +79,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
       },
     );
     // Stripe accepted the payment.
+    // Stripe accepted the payment: the success page records the order and
+    // shows its confirmation number.
     registerHandler(
       select: (CheckoutManager m) => m.payCommand,
-      handler: (context, _, _) => context.go(Routes.paymentSuccess),
+      handler: (context, paymentIntentId, _) {
+        if (paymentIntentId != null) {
+          context.go(Routes.paymentSuccessFor(paymentIntentId));
+        }
+      },
     );
 
     return Scaffold(
@@ -107,14 +113,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 Text("Checkout", style: theme.textTheme.displayLarge),
                 _contactSection(context),
                 const SizedBox(height: 48),
-                _billingSection(context),
-                const SizedBox(height: 48),
                 _paymentSection(context),
                 const SizedBox(height: 48),
                 Center(
                   child: TicketButton(
                     command: di<CheckoutManager>().payCommand,
-                    param: (
+                    // Read at tap time: the text fields change without
+                    // rebuilding this page, so a build-time param would send
+                    // stale (often empty) details, and the server needs the
+                    // email for the order's magic link.
+                    paramBuilder: () => (
                       customer: _customer(),
                       returnUrl: Uri.base
                           .resolve(Routes.paymentSuccess)
@@ -122,7 +130,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                     beforeRun: _validate,
                     label: "Purchase tickets",
-                    runningLabel: "Paying...",
+                    runningLabel: "Loading...",
                   ),
                 ),
               ],
@@ -156,58 +164,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ],
         validator: _validatePhone,
       ),
-    ]);
-  }
-
-  Widget _billingSection(BuildContext context) {
-    return _section(context, "Billing Address", [
-      _field(
-        _country,
-        "Country",
-        autofillHints: const [AutofillHints.countryName],
-      ),
-      _row([
-        _field(
-          _firstName,
-          "First Name",
-          autofillHints: const [AutofillHints.givenName],
-        ),
-        _field(
-          _lastName,
-          "Last Name",
-          autofillHints: const [AutofillHints.familyName],
-        ),
-      ]),
-      _field(
-        _address,
-        "Address",
-        autofillHints: const [AutofillHints.streetAddressLine1],
-      ),
-      _field(
-        _unit,
-        "Apt, suite, bldg, etc. (optional)",
-        autofillHints: const [AutofillHints.streetAddressLine2],
-        required: false,
-      ),
-      _row([
-        _field(_city, "City", autofillHints: const [AutofillHints.addressCity]),
-        _field(
-          _state,
-          "State",
-          autofillHints: const [AutofillHints.addressState],
-        ),
-        _field(
-          _zip,
-          "ZIP Code",
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.postalCode],
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9\-]')),
-            LengthLimitingTextInputFormatter(10),
-          ],
-          validator: _validateZip,
-        ),
-      ]),
     ]);
   }
 
@@ -274,18 +230,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _row(List<Widget> children) {
-    return Row(
-      crossAxisAlignment: .start,
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(width: 16),
-          Expanded(child: children[i]),
-        ],
-      ],
-    );
-  }
-
   Widget _field(
     TextEditingController controller,
     String label, {
@@ -328,11 +272,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   static String? _validatePhone(String? value) {
     final digits = value!.replaceAll(RegExp(r'\D'), '');
     return digits.length >= 10 ? null : "Enter a valid phone number";
-  }
-
-  static String? _validateZip(String? value) {
-    final ok = RegExp(r'^\d{5}(-\d{4})?$').hasMatch(value!);
-    return ok ? null : "Enter a valid ZIP code";
   }
 
   // ---------------------------------------------------------------------------

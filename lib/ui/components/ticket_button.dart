@@ -22,6 +22,7 @@ class TicketButton<TParam, TResult> extends StatefulWidget {
     required Command<TParam, TResult> this.command,
     required this.label,
     this.param,
+    this.paramBuilder,
     this.runningLabel = 'Working...',
     this.errorLabel,
     this.dataLabel,
@@ -36,6 +37,7 @@ class TicketButton<TParam, TResult> extends StatefulWidget {
     required VoidCallback this.onTap,
   }) : command = null,
        param = null,
+       paramBuilder = null,
        runningLabel = '',
        errorLabel = null,
        dataLabel = null,
@@ -47,6 +49,11 @@ class TicketButton<TParam, TResult> extends StatefulWidget {
   /// Passed to `command.run` on tap. Read at tap time, so it can change
   /// between builds (e.g. the current seat selection).
   final TParam? param;
+
+  /// Builds the param when the button is tapped, instead of using [param].
+  /// Use it when the param comes from something that changes without a
+  /// rebuild, such as text fields.
+  final TParam Function()? paramBuilder;
 
   final String label;
   final String runningLabel;
@@ -105,7 +112,7 @@ class _TicketButtonState<TParam, TResult>
   void _run() {
     if (widget.beforeRun?.call() == false) return;
     _ranHere = true;
-    _command.run(widget.param);
+    _command.run(widget.paramBuilder?.call() ?? widget.param);
   }
 
   @override

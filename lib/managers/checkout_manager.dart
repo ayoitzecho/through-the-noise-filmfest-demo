@@ -1,5 +1,6 @@
 import 'package:flutter_it/flutter_it.dart';
 
+import '../data/models/order_confirmation.dart';
 import '../data/services/stripe/stripe_service.dart';
 import 'auth_manager.dart';
 
@@ -26,11 +27,13 @@ class CheckoutManager {
       }, initialValue: null);
 
   /// Takes the customer's details and the URL Stripe returns to if the
-  /// payment method needs a redirect. Completes once Stripe has accepted the
-  /// payment; throws (into `errors`) if it's declined or cancelled.
+  /// payment method needs a redirect. Returns the PaymentIntent ID once
+  /// Stripe has accepted the payment; throws (into `errors`) if it's
+  /// declined or cancelled.
   late final payCommand =
-      Command.createAsyncNoResult<
-        ({CustomerDetails customer, String returnUrl})
+      Command.createAsync<
+        ({CustomerDetails customer, String returnUrl}),
+        String?
       >((p) async {
         final intent = startCheckoutCommand.value;
         if (intent == null) throw Exception('Payment is still loading.');
@@ -44,10 +47,20 @@ class CheckoutManager {
           updated.clientSecret,
           returnUrl: p.returnUrl,
         );
-      });
+        return updated.id;
+      }, initialValue: null);
+
+  /// Param: the PaymentIntent ID. Result: the order, with its confirmation
+  /// number. Runs on the success page as soon as the payment is confirmed.
+  late final completeOrderCommand =
+      Command.createAsync<String, OrderConfirmation?>(
+        (paymentIntentId) => _stripe.completeOrder(paymentIntentId),
+        initialValue: null,
+      );
 
   void dispose() {
     startCheckoutCommand.dispose();
     payCommand.dispose();
+    completeOrderCommand.dispose();
   }
 }

@@ -8,11 +8,9 @@ import '../services/supabase_storage_calls.dart';
 import 'cart_repository.dart';
 
 class SupabaseCartRepository implements CartRepository {
-  SupabaseCartRepository({
-    SupabaseApiCalls? api,
-    SupabaseStorageCalls? storage,
-  }) : _api = api ?? di<SupabaseApiCalls>(),
-       _storage = storage ?? di<SupabaseStorageCalls>();
+  SupabaseCartRepository({SupabaseApiCalls? api, SupabaseStorageCalls? storage})
+    : _api = api ?? di<SupabaseApiCalls>(),
+      _storage = storage ?? di<SupabaseStorageCalls>();
 
   final SupabaseApiCalls _api;
   final SupabaseStorageCalls _storage;

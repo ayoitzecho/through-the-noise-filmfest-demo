@@ -1,0 +1,13 @@
+name: email_worker
+description: >-
+  Development email worker: sends each completed order's confirmation email
+  (with its Supabase magic link) over SMTP, e.g. to Papercut on
+  localhost:2525.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  mailer: ^7.3.0
+  supabase: ^2.16.5

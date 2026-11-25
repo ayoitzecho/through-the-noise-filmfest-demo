@@ -3,6 +3,7 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../models/order_confirmation.dart';
 import 'stripe_platform.dart';
 
 /// A PaymentIntent as the app needs it. Only the client secret ever comes
@@ -69,10 +70,25 @@ class StripeService {
     'address': customer.address,
   });
 
-  Future<PaymentIntentInfo> _invoke(Map<String, dynamic> body) async {
+  Future<PaymentIntentInfo> _invoke(Map<String, dynamic> body) async =>
+      PaymentIntentInfo.fromJson(await _call(_function, body));
+
+  /// Records the order for a payment Stripe says succeeded and returns its
+  /// confirmation number. The server also attaches the order to the buyer's
+  /// account and queues the confirmation email with its magic link. Safe to
+  /// call again for the same payment.
+  Future<OrderConfirmation> completeOrder(String paymentIntentId) async =>
+      OrderConfirmation.fromJson(
+        await _call('complete-order', {'paymentIntentId': paymentIntentId}),
+      );
+
+  Future<Map<String, dynamic>> _call(
+    String function,
+    Map<String, dynamic> body,
+  ) async {
     try {
-      final response = await _functions.invoke(_function, body: body);
-      return PaymentIntentInfo.fromJson(response.data as Map<String, dynamic>);
+      final response = await _functions.invoke(function, body: body);
+      return response.data as Map<String, dynamic>;
     } on FunctionException catch (e) {
       // The function returns { error: "..." } with a message safe to show.
       final details = e.details;

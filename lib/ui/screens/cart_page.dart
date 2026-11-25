@@ -22,9 +22,8 @@ class CartPage extends WatchingWidget {
 
     void showError(CommandError<Object?>? error) {
       if (error == null) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_errorMessage(error.error))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_errorMessage(error.error))));
     }
 
     registerHandler(
@@ -152,10 +151,8 @@ class CartPage extends WatchingWidget {
         quantity: line.quantity,
         onQuantityChanged: isSaving
             ? null
-            : (q) => manager.setPassQuantityCommand.run((
-                line: line,
-                quantity: q,
-              )),
+            : (q) =>
+                  manager.setPassQuantityCommand.run((line: line, quantity: q)),
         onRemove: onRemove,
       ),
       MovieLine() => CartLineTile(
