@@ -73,6 +73,7 @@ class StripeService {
   Future<PaymentIntentInfo> _invoke(Map<String, dynamic> body) async =>
       PaymentIntentInfo.fromJson(await _call(_function, body));
 
+  /// TEST FUNCTION: Will not work in a sandbox environment
   /// Records the order for a payment Stripe says succeeded and returns its
   /// confirmation number. The server also attaches the order to the buyer's
   /// account and queues the confirmation email with its magic link. Safe to
