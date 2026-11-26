@@ -13,6 +13,7 @@ import 'screens/error_500.dart';
 import 'screens/events_page.dart';
 import 'screens/home_page.dart';
 import 'screens/movie_overview.dart';
+import 'screens/my_tickets_page.dart';
 import 'screens/payment_success_page.dart';
 import 'screens/schedule_page.dart';
 import 'screens/seat_selection_page.dart';
@@ -31,6 +32,7 @@ abstract final class Routes {
   static const cart = '/cart';
   static const checkout = '/checkout';
   static const paymentSuccess = '/payment-success';
+  static const myTickets = '/my-tickets';
 
   /// The success page for one payment. Uses the same `payment_intent`
   /// query parameter Stripe adds when it redirects back to [paymentSuccess].
@@ -51,6 +53,7 @@ final appRouter = GoRouter(
     GoRoute(path: Routes.tickets, builder: (_, _) => const TicketsPage()),
     GoRoute(path: Routes.cart, builder: (_, _) => const CartPage()),
     GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutPage()),
+    GoRoute(path: Routes.myTickets, builder: (_, _) => const MyTicketsPage()),
     GoRoute(
       path: Routes.paymentSuccess,
       builder: (_, state) => PaymentSuccesssPage(

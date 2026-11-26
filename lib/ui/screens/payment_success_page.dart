@@ -61,7 +61,7 @@ class PaymentSuccesssPage extends WatchingWidget {
           _link(
             "View your tickets here",
             text.titleLarge?.copyWith(decoration: .underline),
-            () => context.go(Routes.tickets),
+            () => context.go(Routes.myTickets),
           ),
           const SizedBox(height: 48),
           InkWell(
