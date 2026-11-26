@@ -73,11 +73,14 @@ class StripeService {
   Future<PaymentIntentInfo> _invoke(Map<String, dynamic> body) async =>
       PaymentIntentInfo.fromJson(await _call(_function, body));
 
-  /// DUMMY FUNCTION: Will not work in a sandbox environment
   /// Records the order for a payment Stripe says succeeded and returns its
   /// confirmation number. The server also attaches the order to the buyer's
   /// account and queues the confirmation email with its magic link. Safe to
   /// call again for the same payment.
+  ///
+  /// Works in a Stripe sandbox. What a sandbox doesn't do is send Stripe's
+  /// own receipt emails automatically (send one by hand from the Dashboard
+  /// if needed). The order email comes from tools/email_worker, not Stripe.
   Future<OrderConfirmation> completeOrder(String paymentIntentId) async =>
       OrderConfirmation.fromJson(
         await _call('complete-order', {'paymentIntentId': paymentIntentId}),
