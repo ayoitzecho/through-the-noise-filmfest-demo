@@ -13,6 +13,10 @@ class Event {
   final EventType? eventType;
   final Screening? screening;
 
+  /// The cheapest seat at the event's location, in cents. Null until the
+  /// repository fills it in, or if no seat there has a price.
+  final int? minPriceCents;
+
   const Event({
     required this.id,
     required this.name,
@@ -23,6 +27,7 @@ class Event {
     this.location,
     this.eventType,
     this.screening,
+    this.minPriceCents,
   });
 
   /// An event is a movie if it has a screening attached.
@@ -38,6 +43,20 @@ class Event {
     location: location,
     eventType: eventType,
     screening: screening,
+    minPriceCents: minPriceCents,
+  );
+
+  Event withMinPrice(int? minPriceCents) => Event(
+    id: id,
+    name: name,
+    description: description,
+    startsAt: startsAt,
+    locationId: locationId,
+    eventTypeId: eventTypeId,
+    location: location,
+    eventType: eventType,
+    screening: screening,
+    minPriceCents: minPriceCents,
   );
 
   factory Event.fromJson(Map<String, dynamic> json) {

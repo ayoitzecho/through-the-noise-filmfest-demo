@@ -26,21 +26,37 @@ class CartManager {
   /// The latest cart. Every command below refreshes it.
   ValueListenable<CartContents> get contents => _contents;
 
-  late final loadCartCommand = Command.createAsyncNoParamNoResult(
-    () async => _contents.value = await _fetch(),
-  );
+  late final loadCartCommand = Command.createAsyncNoParamNoResult(_refresh);
 
-  /// Adds one of the pass named by the param (e.g. "Signal") to the cart.
-  /// Signs the visitor in anonymously first if they aren't yet.
-  late final addPassCommand = Command.createAsyncNoResult<String>((
-    passName,
-  ) async {
-    // The background sign-in may have failed or still be running; this
-    // waits for it or retries, and throws a readable error.
-    await _auth.ensureSignedIn();
-    (await _repo.addPass(passName)).getOrThrow();
-    _contents.value = await _fetch();
-  });
+  final _addPassCommands = <String, Command<void, void>>{};
+
+  /// Adds one of the pass named [passName] (e.g. "Signal") to the cart,
+  /// signing the visitor in anonymously first if they aren't yet.
+  ///
+  /// Each pass has its own command, so each one has its own running and
+  /// error state: adding one pass doesn't lock the others' buttons. The
+  /// same command comes back for the same name every time.
+  Command<void, void> addPassCommand(String passName) =>
+      _addPassCommands.putIfAbsent(
+        passName,
+        () => Command.createAsyncNoParamNoResult(() async {
+          // The background sign-in may have failed or still be running;
+          // this waits for it or retries, and throws a readable error.
+          await _auth.ensureSignedIn();
+          (await _repo.addPass(passName)).getOrThrow();
+          await _refresh();
+        }),
+      );
+
+  /// Counts refreshes, so that when several overlap (passes added at the
+  /// same time) only the newest one writes [contents].
+  int _refreshes = 0;
+
+  Future<void> _refresh() async {
+    final mine = ++_refreshes;
+    final next = await _fetch();
+    if (mine == _refreshes) _contents.value = next;
+  }
 
   /// Sets how many of a pass are in the cart by adding or removing rows.
   late final setPassQuantityCommand =
@@ -56,7 +72,7 @@ class CartManager {
             p.line.cartItemIds.take(-change).toList(),
           )).getOrThrow();
         }
-        _contents.value = await _fetch();
+        await _refresh();
       });
 
   /// Removes a line. A movie also releases its reserved seats.
@@ -71,7 +87,7 @@ class CartManager {
       _ => await _repo.deleteCartItems(line.cartItemIds),
     };
     result.getOrThrow();
-    _contents.value = await _fetch();
+    await _refresh();
   });
 
   Future<CartContents> _fetch() async {
@@ -176,7 +192,9 @@ class CartManager {
 
   void dispose() {
     loadCartCommand.dispose();
-    addPassCommand.dispose();
+    for (final command in _addPassCommands.values) {
+      command.dispose();
+    }
     setPassQuantityCommand.dispose();
     removeLineCommand.dispose();
     _contents.dispose();

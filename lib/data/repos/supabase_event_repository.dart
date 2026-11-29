@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_it/flutter_it.dart';
 import 'package:result_dart/result_dart.dart';
 
@@ -20,8 +22,19 @@ class SupabaseEventRepository implements EventRepository {
   @override
   AsyncResult<List<Event>> getEventList() async {
     try {
-      final events = await _api.getAllEvents();
-      return Success(events.map(_withImageUrl).toList());
+      final (events, minPrices) = await (
+        _api.getAllEvents(),
+        _api.getMinSeatPriceCentsByLocation(),
+      ).wait;
+      return Success([
+        for (final e in events)
+          _withImageUrl(e).withMinPrice(minPrices[e.locationId]),
+      ]);
+    } on ParallelWaitError catch (e) {
+      // `.wait` wraps failures; report the first one like any other error.
+      final errors = e.errors as (AsyncError?, AsyncError?);
+      final first = errors.$1?.error ?? errors.$2?.error;
+      return Failure(first is Exception ? first : Exception('$first'));
     } on Exception catch (e) {
       return Failure(e);
     }

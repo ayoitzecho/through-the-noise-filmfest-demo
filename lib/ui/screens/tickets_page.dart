@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../data/models/event.dart';
+import '../../data/models/product.dart';
 import '../../managers/cart_manager.dart';
 import '../../managers/event_manager.dart';
 
@@ -17,33 +18,42 @@ import '../router.dart';
 class TicketsPage extends WatchingWidget {
   const TicketsPage({super.key});
 
+  /// Each pass's `name` in the database, in the order they're shown.
+  static const _passNames = ["Static", "Signal", "Broadcast"];
+
   @override
   Widget build(BuildContext context) {
     // The Add to Cart buttons only show state; the page owns the messages.
+    // Each pass has its own command, so each gets its own pair of handlers.
     // The errors listener is also what TicketButton's CommandBuilder needs.
-    registerHandler(
-      select: (CartManager m) => m.addPassCommand.errors,
-      handler: (context, error, _) {
-        if (error == null) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_errorMessage(error.error))));
-      },
-    );
-    // The command notifies only when it completes without an error.
-    registerHandler(
-      select: (CartManager m) => m.addPassCommand,
-      handler: (context, _, _) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Pass added to cart'),
-            action: SnackBarAction(
-              label: 'View cart',
-              onPressed: () => context.go(Routes.cart),
+    // The list is constant, so the handlers register in the same order on
+    // every build, as watch_it requires.
+    for (final pass in _passNames) {
+      registerHandler(
+        select: (CartManager m) => m.addPassCommand(pass).errors,
+        handler: (context, error, _) {
+          if (error == null) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_errorMessage(error.error))));
+        },
+      );
+      // The command notifies only when it completes without an error.
+      registerHandler(
+        select: (CartManager m) => m.addPassCommand(pass),
+        handler: (context, _, _) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('$pass Pass added to cart'),
+              action: SnackBarAction(
+                label: 'View cart',
+                onPressed: () => context.go(Routes.cart),
+              ),
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
+    }
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -99,10 +109,9 @@ class TicketsPage extends WatchingWidget {
           ),
           // The buttons get their own row, in the same Expanded columns as
           // the passes, so they line up however many perks each pass has.
-          // Each name is the pass's `name` in the database.
           Row(
             children: [
-              for (final pass in const ["Static", "Signal", "Broadcast"])
+              for (final pass in _passNames)
                 Expanded(child: _addToCartButton(pass)),
             ],
           ),
@@ -141,8 +150,7 @@ class TicketsPage extends WatchingWidget {
     child: FittedBox(
       fit: BoxFit.scaleDown,
       child: TicketButton(
-        command: di<CartManager>().addPassCommand,
-        param: passName,
+        command: di<CartManager>().addPassCommand(passName),
         label: "Add to Cart",
         runningLabel: "Adding...",
       ),
@@ -247,7 +255,11 @@ class _MovieCarouselState extends State<MovieCarousel> {
                 )
               : Image.asset('movie_social_dilemma.png'),
           Text(movie.name, style: theme.textTheme.displaySmall),
-          // TODO: show price once the event query joins its ticket product.
+          if (movie.minPriceCents case final cents?)
+            Text(
+              "From ${formatCents(cents)}",
+              style: theme.textTheme.headlineMedium,
+            ),
         ],
       ),
     );

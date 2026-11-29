@@ -63,6 +63,26 @@ final class SupabaseApiCalls {
     return rows.map(Seat.fromJson).toList();
   }
 
+  /// The cheapest seat price at each location, in cents, keyed by location
+  /// ID. Locations with no priced seats are left out.
+  Future<Map<String, int>> getMinSeatPriceCentsByLocation() async {
+    final rows = await _db
+        .from('seat')
+        .select('location_id, seat_type(product(price_cents))');
+    final mins = <String, int>{};
+    for (final row in rows) {
+      // seat_type and product are null when a seat has no price yet.
+      final seatType = row['seat_type'] as Map<String, dynamic>?;
+      final product = seatType?['product'] as Map<String, dynamic>?;
+      final price = (product?['price_cents'] as num?)?.toInt();
+      if (price == null) continue;
+      final locationId = row['location_id'] as String;
+      final current = mins[locationId];
+      if (current == null || price < current) mins[locationId] = price;
+    }
+    return mins;
+  }
+
   /// IDs of the seats already on a ticket for [eventId].
   Future<Set<String>> getReservedSeatIds(String eventId) async {
     final rows = await _db
@@ -136,15 +156,29 @@ final class SupabaseApiCalls {
   }
 
   Future<String> _getOrCreateCartId(String userId) async {
-    final existing = await _db
-        .from('cart')
-        .select('id')
-        .eq('user_id', userId)
-        .maybeSingle();
-    if (existing != null) return existing['id'] as String;
-    // user_id defaults to auth.uid().
-    final created = await _db.from('cart').insert({}).select('id').single();
-    return created['id'] as String;
+    Future<String?> existingId() async {
+      final row = await _db
+          .from('cart')
+          .select('id')
+          .eq('user_id', userId)
+          .maybeSingle();
+      return row?['id'] as String?;
+    }
+
+    final existing = await existingId();
+    if (existing != null) return existing;
+    try {
+      // user_id defaults to auth.uid().
+      final created = await _db.from('cart').insert({}).select('id').single();
+      return created['id'] as String;
+    } on PostgrestException catch (e) {
+      // cart.user_id is unique. If another request (e.g. a second Add to
+      // Cart tapped at the same time) created the cart first, use that one.
+      if (e.code != '23505') rethrow;
+      final id = await existingId();
+      if (id == null) rethrow;
+      return id;
+    }
   }
 
   /// The signed-in user's cart, or null if they have none yet (or aren't
