@@ -18,8 +18,9 @@ class MovieTicket extends StatelessWidget {
     required this.code,
   });
 
-  /// Poster asset, e.g. `assets/movie_ex_machina.png`.
-  final String image;
+  /// The poster, e.g. `AssetImage('assets/movie_ex_machina.png')` or a
+  /// `NetworkImage` from storage.
+  final ImageProvider image;
   final String date;
   final String time;
   final String row;
@@ -76,8 +77,8 @@ class PassTicket extends StatelessWidget {
     required this.code,
   });
 
-  /// Pass asset, e.g. `assets/pass_broadcast.png`.
-  final String image;
+  /// The pass art, e.g. `AssetImage('assets/pass_broadcast.png')`.
+  final ImageProvider image;
 
   /// e.g. "March 26–28, 2027"
   final String festivalDates;
@@ -128,7 +129,7 @@ class _VerticalTicket extends StatelessWidget {
     this.imageAlignment = Alignment.center,
   });
 
-  final String image;
+  final ImageProvider image;
   final Alignment imageAlignment;
   final Widget details;
 
@@ -153,7 +154,7 @@ class _VerticalTicket extends StatelessWidget {
         // outline and notches clip it.
         Section(
           padding: EdgeInsets.zero,
-          backgroundImage: AssetImage(image),
+          backgroundImage: image,
           backgroundImageAlignment: imageAlignment,
           child: const SizedBox(height: festivalTicketWidth),
         ),

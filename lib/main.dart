@@ -16,6 +16,9 @@ import 'package:through_the_noise_demo/data/services/stripe/stripe_service.dart'
 import 'package:through_the_noise_demo/managers/cart_manager.dart';
 import 'package:through_the_noise_demo/managers/checkout_manager.dart';
 import 'package:through_the_noise_demo/managers/event_manager.dart';
+import 'package:through_the_noise_demo/managers/my_tickets_manager.dart';
+import 'package:through_the_noise_demo/data/repos/order_repository.dart';
+import 'package:through_the_noise_demo/data/repos/supabase_order_repository.dart';
 import 'package:through_the_noise_demo/ui/router.dart';
 import 'package:through_the_noise_demo/ui/theme/festival_colors.dart';
 
@@ -71,6 +74,11 @@ void main() async {
 
   await dotenv.load();
 
+  // The URL the app was opened at. Supabase signs in from an emailed link
+  // during initialize and then clears the link from the address bar, so
+  // read it first to tell later whether the link worked.
+  final launchUri = Uri.base;
+
   await Supabase.initialize(
     url: "https://alrredmofclplpaezvua.supabase.co",
     publishableKey: "sb_publishable_Q1PN3VBUFt9mp_R1z0WsTA_TeRzSCYf",
@@ -85,6 +93,7 @@ void main() async {
   await StripeService.initialise(stripeKey);
 
   configureDependencies();
+  getIt<AuthManager>().recordLaunchLink(launchUri);
 
   // Not awaited: the app opens right away. A failure only matters once the
   // user tries to add seats, which re-checks sign-in.
@@ -110,12 +119,17 @@ void configureDependencies() {
   getIt.registerLazySingleton<AuthManager>(() => AuthManager());
   getIt.registerLazySingleton<EventRepository>(() => SupabaseEventRepository());
   getIt.registerLazySingleton<CartRepository>(() => SupabaseCartRepository());
+  getIt.registerLazySingleton<OrderRepository>(() => SupabaseOrderRepository());
   getIt.registerLazySingleton<CartManager>(
     () => CartManager(),
     dispose: (m) => m.dispose(),
   );
   getIt.registerLazySingleton<EventManager>(
     () => EventManager(),
+    dispose: (m) => m.dispose(),
+  );
+  getIt.registerLazySingleton<MyTicketsManager>(
+    () => MyTicketsManager(),
     dispose: (m) => m.dispose(),
   );
   getIt.registerLazySingleton<CheckoutManager>(

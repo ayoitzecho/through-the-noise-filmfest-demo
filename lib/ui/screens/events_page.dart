@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../components/bottom_bar.dart';
+import '../components/film_marquee.dart';
 import '../components/title_bar.dart';
 
 class EventsPage extends StatelessWidget {
@@ -22,7 +23,12 @@ class EventsPage extends StatelessWidget {
         SizedBox(height: 32.0),
         Text("Featured Films", style: theme.textTheme.displayLarge),
         Text("Now streaming, 03/27 - 03/29"),
-        SizedBox(height: 640.0),
+        // Every film, scrolling like the title bar's ticker. Same 640 px
+        // the placeholder here took up.
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 40.0),
+          child: FilmMarquee(height: 560.0),
+        ),
         Image.asset("events_image_1.png"),
         Padding(
           padding: const EdgeInsets.symmetric(

@@ -11,6 +11,7 @@ import '../../data/models/event.dart';
 import '../../data/models/seat.dart';
 import '../../data/models/seat_map.dart';
 import '../../managers/event_manager.dart';
+import '../components/added_to_cart_popup.dart';
 import '../components/bottom_bar.dart';
 import '../components/title_bar.dart';
 import '../router.dart';
@@ -80,8 +81,7 @@ class SeatSelectionPage extends WatchingWidget {
     registerHandler(
       select: (EventManager m) => m.createTicketCommand,
       handler: (context, _, _) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Seats added to cart')));
+        showAddedToCartPopup(context);
         context.go(Routes.home);
       },
     );

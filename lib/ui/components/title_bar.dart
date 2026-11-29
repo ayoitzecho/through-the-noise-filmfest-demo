@@ -53,7 +53,12 @@ class TitleBar extends StatelessWidget {
                   onTap: () {
                     context.go(Routes.cart);
                   },
-                  child: Icon(Icons.shopping_cart),
+                  child: Image.asset(
+                    'assets/cart_icon.png',
+                    height: 64,
+                    semanticLabel: 'Cart',
+                    errorBuilder: (_, _, _) => const Icon(Icons.shopping_cart),
+                  ),
                 ),
               ],
             ),

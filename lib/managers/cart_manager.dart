@@ -107,7 +107,7 @@ class CartManager {
   /// A ticket becomes a movie line only if the cart has a seat product for
   /// every one of its seats. Newest tickets are matched first, so older,
   /// already-purchased tickets (whose cart items are gone) are left out.
-  @visibleForTesting
+  /// [MyTicketsManager] relies on that to tell paid tickets from unpaid.
   static CartContents buildContents(Cart cart, List<ReservedTicket> tickets) {
     final products = <String, Product>{};
     final passItems = <String, List<String>>{}; // productId -> cart item IDs

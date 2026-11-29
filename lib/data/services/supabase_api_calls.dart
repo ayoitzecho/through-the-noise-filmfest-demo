@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/cart.dart';
 import '../models/event.dart';
+import '../models/placed_order.dart';
 import '../models/reserved_ticket.dart';
 import '../models/seat.dart';
 
@@ -241,6 +242,29 @@ final class SupabaseApiCalls {
 
     final cartId = await _getOrCreateCartId(user.id);
     await addCartItems(cartId, [productId]);
+  }
+
+  /// The signed-in user's completed orders, oldest first.
+  Future<List<PlacedOrder>> getMyOrders() async {
+    final userId = _auth.currentUser?.id;
+    if (userId == null) return const [];
+
+    final rows = await _db
+        .from('order')
+        .select('order_number, email, magic_link_email, items')
+        .eq('user_id', userId)
+        .order('order_number');
+    return rows.map(PlacedOrder.fromJson).toList();
+  }
+
+  /// Each pass's name keyed by its product ID.
+  Future<Map<String, String>> getPassNamesByProduct() async {
+    final rows = await _db.from('pass').select('name, product_id');
+    return {
+      for (final row in rows)
+        if (row['product_id'] case final String productId)
+          productId: row['name'] as String,
+    };
   }
 
   /// Adds one `cart_item` per entry of [productIds] (repeats allowed).

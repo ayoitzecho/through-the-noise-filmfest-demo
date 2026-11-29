@@ -215,7 +215,7 @@ class EmailWorker {
       final link = await _db.auth.admin.generateLink(
         type: GenerateLinkType.magiclink,
         email: to,
-        redirectTo: '$origin/tickets',
+        redirectTo: '$origin/my-tickets',
       );
 
       final message = Message()

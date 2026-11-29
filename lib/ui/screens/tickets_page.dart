@@ -10,6 +10,7 @@ import '../../data/models/product.dart';
 import '../../managers/cart_manager.dart';
 import '../../managers/event_manager.dart';
 
+import '../components/added_to_cart_popup.dart';
 import '../components/bottom_bar.dart';
 import '../components/ticket_button.dart';
 import '../components/title_bar.dart';
@@ -41,17 +42,7 @@ class TicketsPage extends WatchingWidget {
       // The command notifies only when it completes without an error.
       registerHandler(
         select: (CartManager m) => m.addPassCommand(pass),
-        handler: (context, _, _) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('$pass Pass added to cart'),
-              action: SnackBarAction(
-                label: 'View cart',
-                onPressed: () => context.go(Routes.cart),
-              ),
-            ),
-          );
-        },
+        handler: (context, _, _) => showAddedToCartPopup(context),
       );
     }
 

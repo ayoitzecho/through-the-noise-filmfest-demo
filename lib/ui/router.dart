@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../data/models/event.dart';
+import '../managers/auth_manager.dart';
 import '../managers/event_manager.dart';
 import 'screens/about_page.dart';
 import 'screens/cart_page.dart';
@@ -12,6 +13,7 @@ import 'screens/error_404.dart';
 import 'screens/error_500.dart';
 import 'screens/events_page.dart';
 import 'screens/home_page.dart';
+import 'screens/link_expired_page.dart';
 import 'screens/movie_overview.dart';
 import 'screens/my_tickets_page.dart';
 import 'screens/payment_success_page.dart';
@@ -34,6 +36,9 @@ abstract final class Routes {
   static const paymentSuccess = '/payment-success';
   static const myTickets = '/my-tickets';
 
+  /// Where a confirmation email's sign-in link lands when it can't be used.
+  static const linkExpired = '/link-expired';
+
   /// The success page for one payment. Uses the same `payment_intent`
   /// query parameter Stripe adds when it redirects back to [paymentSuccess].
   static String paymentSuccessFor(String paymentIntentId) =>
@@ -45,6 +50,17 @@ abstract final class Routes {
 
 final appRouter = GoRouter(
   errorBuilder: (context, state) => const Error404(),
+  // Opening the app from a confirmation email's sign-in link goes straight
+  // to the user's tickets, or to the expired-link page if the link failed.
+  // Any landing URL counts, so links that fall back to the site's root (or
+  // older emails pointing at /tickets) still work. Runs once per link.
+  redirect: (context, state) =>
+      switch (di<AuthManager>().takePendingEmailLink()) {
+        EmailLinkResult.none => null,
+        EmailLinkResult.signedIn =>
+          state.uri.path == Routes.myTickets ? null : Routes.myTickets,
+        EmailLinkResult.failed => Routes.linkExpired,
+      },
   routes: [
     GoRoute(path: Routes.home, builder: (_, _) => const HomePage()),
     GoRoute(path: Routes.about, builder: (_, _) => const AboutPage()),
@@ -54,6 +70,10 @@ final appRouter = GoRouter(
     GoRoute(path: Routes.cart, builder: (_, _) => const CartPage()),
     GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutPage()),
     GoRoute(path: Routes.myTickets, builder: (_, _) => const MyTicketsPage()),
+    GoRoute(
+      path: Routes.linkExpired,
+      builder: (_, _) => const LinkExpiredPage(),
+    ),
     GoRoute(
       path: Routes.paymentSuccess,
       builder: (_, state) => PaymentSuccesssPage(

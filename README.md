@@ -26,6 +26,14 @@ Inside the app you're using, clone the repository using:
 git clone link
 ```
 
+### Running the app
+
+The web app always runs at `http://localhost:5000`:
+```bash
+flutter run -d chrome --web-hostname=localhost --web-port=5000
+```
+In Android Studio, the `main.dart` run configuration already passes these flags.
+
 ### Local Servers
 
 This project requires the following local servers:

@@ -17,6 +17,19 @@ class SignInException implements Exception {
   String toString() => message;
 }
 
+/// What happened to the sign-in link (from the order confirmation email)
+/// the app was opened with, if any.
+enum EmailLinkResult {
+  /// The app wasn't opened from a sign-in link.
+  none,
+
+  /// The link signed the user in to the account that owns their order.
+  signedIn,
+
+  /// The link was expired, already used, or otherwise rejected.
+  failed,
+}
+
 /// Anonymous, captcha-protected sign-in.
 ///
 /// Sign-in starts in the background when the app loads
@@ -33,6 +46,48 @@ class AuthManager {
 
   /// The sign-in currently running, shared by everyone who asks.
   Future<void>? _inFlight;
+
+  EmailLinkResult _emailLink = EmailLinkResult.none;
+  bool _emailLinkPending = false;
+
+  /// The result of the sign-in link the app was opened with. Stays set for
+  /// the whole visit, so pages can tell the user came from their email.
+  EmailLinkResult get emailLinkResult => _emailLink;
+
+  /// Records what the sign-in link in [launchUri] did. Call once at startup,
+  /// after `Supabase.initialize` (which signs in from the link, or rejects
+  /// it), with the URL the app was opened at *before* that call: Supabase
+  /// strips the sign-in details from the address bar once it has used them.
+  void recordLaunchLink(Uri launchUri) {
+    final params = {
+      ...launchUri.queryParameters,
+      // Supabase returns implicit-flow tokens and errors in the fragment.
+      ...Uri.splitQueryString(launchUri.fragment),
+    };
+    final isError =
+        params.containsKey('error') || params.containsKey('error_code');
+    final isSignIn =
+        params.containsKey('access_token') || params.containsKey('code');
+    if (!isError && !isSignIn) return;
+
+    // A good link leaves a signed-in, non-anonymous user behind. If the link
+    // failed, Supabase keeps whatever session was there before (often the
+    // anonymous checkout session), which doesn't count.
+    final user = _auth.currentUser;
+    _emailLink = !isError && user != null && !user.isAnonymous
+        ? EmailLinkResult.signedIn
+        : EmailLinkResult.failed;
+    _emailLinkPending = true;
+  }
+
+  /// The link result the app hasn't routed yet, then [EmailLinkResult.none]
+  /// on every later call. The router uses it to send the user to their
+  /// tickets (or the expired-link page) exactly once.
+  EmailLinkResult takePendingEmailLink() {
+    if (!_emailLinkPending) return EmailLinkResult.none;
+    _emailLinkPending = false;
+    return _emailLink;
+  }
 
   /// Supabase restores a saved session on startup, so a returning visitor
   /// is already signed in and needs no captcha.

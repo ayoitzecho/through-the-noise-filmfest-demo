@@ -40,3 +40,6 @@ String formatFestivalTime(DateTime instant) {
   final amPm = t.hour < 12 ? 'AM' : 'PM';
   return '$hour:$minute $amPm $festivalTimeZoneLabel';
 }
+
+/// The festival's dates, as printed on passes.
+const festivalDatesLabel = 'March 26–28, 2027';
