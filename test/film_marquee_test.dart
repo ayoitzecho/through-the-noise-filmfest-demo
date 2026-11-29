@@ -41,8 +41,10 @@ void main() {
   });
   tearDown(() => GetIt.I.reset());
 
-  double offset(WidgetTester tester) =>
-      tester.widget<ListView>(find.byType(ListView)).controller!.offset;
+  double offset(WidgetTester tester) => tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position
+      .pixels;
 
   testWidgets('scrolls right to left at 80 px/s and pauses on hover', (
     tester,
@@ -51,16 +53,23 @@ void main() {
       const MaterialApp(home: Scaffold(body: FilmMarquee(height: 300))),
     );
     await tester.pump(); // movies load
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(find.text('Film 0'), findsWidgets);
+    // Marqueer starts on a timer after its first frame; let it get going.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.bySemanticsLabel('Film 0'), findsWidgets);
 
     final start = offset(tester);
-    await tester.pump(const Duration(seconds: 1));
-    expect(offset(tester) - start, closeTo(80, 2));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // About 80 px in a second, moving content right to left (offset grows).
+    // Marqueer animates in stretches with a 50 ms gap, so allow some slack.
+    expect(offset(tester) - start, inInclusiveRange(65, 85));
 
     // Hovering stops it.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: tester.getCenter(find.byType(ListView)));
+    await mouse.addPointer(location: tester.getCenter(find.byType(FilmMarquee)));
     await tester.pump();
     final paused = offset(tester);
     await tester.pump(const Duration(seconds: 1));
