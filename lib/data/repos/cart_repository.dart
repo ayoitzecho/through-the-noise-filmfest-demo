@@ -13,6 +13,10 @@ abstract class CartRepository {
   /// Adds one cart item per entry in [productIds].
   AsyncResult<Unit> addCartItems(String cartId, List<String> productIds);
 
+  /// Adds one of the pass named [passName] (e.g. "Signal"), creating the
+  /// cart if the user has none yet.
+  AsyncResult<Unit> addPass(String passName);
+
   AsyncResult<Unit> deleteCartItems(List<String> cartItemIds);
 
   /// Deletes [cartItemIds] and releases the reservation [ticketId].

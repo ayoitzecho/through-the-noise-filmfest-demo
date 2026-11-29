@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'number_spinner.dart';
+import 'quantity_counter.dart';
 
 /// One line in the cart: image, title, optional detail (e.g. seat numbers),
 /// price, and controls.
@@ -43,11 +43,9 @@ class CartLineTile extends StatelessWidget {
               SizedBox(width: 256, height: 256, child: image),
               if (quantity != null) ...[
                 const Text("Quantity"),
-                NumberSpinner(
-                  // Rebuild from the saved quantity after each update.
-                  key: ValueKey(quantity),
+                QuantityCounter(
                   min: 1,
-                  initialValue: quantity,
+                  value: quantity,
                   onChanged: onQuantityChanged,
                 ),
               ],

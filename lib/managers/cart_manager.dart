@@ -6,6 +6,7 @@ import '../data/models/cart_line.dart';
 import '../data/models/product.dart';
 import '../data/models/reserved_ticket.dart';
 import '../data/repos/cart_repository.dart';
+import 'auth_manager.dart';
 
 /// The signed-in user's cart.
 ///
@@ -13,9 +14,12 @@ import '../data/repos/cart_repository.dart';
 /// `seat_type` product of one reserved seat. Seat products are matched to
 /// the user's reserved tickets so each movie shows its seat numbers.
 class CartManager {
-  CartManager({CartRepository? repo}) : _repo = repo ?? di<CartRepository>();
+  CartManager({CartRepository? repo, AuthManager? auth})
+    : _repo = repo ?? di<CartRepository>(),
+      _auth = auth ?? di<AuthManager>();
 
   final CartRepository _repo;
+  final AuthManager _auth;
 
   final _contents = ValueNotifier<CartContents>(CartContents.empty);
 
@@ -25,6 +29,18 @@ class CartManager {
   late final loadCartCommand = Command.createAsyncNoParamNoResult(
     () async => _contents.value = await _fetch(),
   );
+
+  /// Adds one of the pass named by the param (e.g. "Signal") to the cart.
+  /// Signs the visitor in anonymously first if they aren't yet.
+  late final addPassCommand = Command.createAsyncNoResult<String>((
+    passName,
+  ) async {
+    // The background sign-in may have failed or still be running; this
+    // waits for it or retries, and throws a readable error.
+    await _auth.ensureSignedIn();
+    (await _repo.addPass(passName)).getOrThrow();
+    _contents.value = await _fetch();
+  });
 
   /// Sets how many of a pass are in the cart by adding or removing rows.
   late final setPassQuantityCommand =
@@ -160,6 +176,7 @@ class CartManager {
 
   void dispose() {
     loadCartCommand.dispose();
+    addPassCommand.dispose();
     setPassQuantityCommand.dispose();
     removeLineCommand.dispose();
     _contents.dispose();

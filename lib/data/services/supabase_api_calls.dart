@@ -188,6 +188,27 @@ final class SupabaseApiCalls {
     return rows.map(ReservedTicket.fromJson).toList();
   }
 
+  /// Adds one of the pass named [passName] (e.g. "Signal") to the user's
+  /// cart, creating the cart if needed. Throws [StateError] if no user is
+  /// signed in.
+  Future<void> addPassToCart(String passName) async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Sign in to add passes.');
+
+    final pass = await _db
+        .from('pass')
+        .select('product_id')
+        .eq('name', passName)
+        .maybeSingle();
+    final productId = pass?['product_id'] as String?;
+    if (productId == null) {
+      throw Exception("The $passName pass isn't on sale yet.");
+    }
+
+    final cartId = await _getOrCreateCartId(user.id);
+    await addCartItems(cartId, [productId]);
+  }
+
   /// Adds one `cart_item` per entry of [productIds] (repeats allowed).
   Future<void> addCartItems(String cartId, List<String> productIds) async {
     if (productIds.isEmpty) return;

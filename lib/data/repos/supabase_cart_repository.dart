@@ -35,6 +35,12 @@ class SupabaseCartRepository implements CartRepository {
       });
 
   @override
+  AsyncResult<Unit> addPass(String passName) => _guard(() async {
+    await _api.addPassToCart(passName);
+    return unit;
+  });
+
+  @override
   AsyncResult<Unit> deleteCartItems(List<String> cartItemIds) =>
       _guard(() async {
         await _api.deleteCartItems(cartItemIds);

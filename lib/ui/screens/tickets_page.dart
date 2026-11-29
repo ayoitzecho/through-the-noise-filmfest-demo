@@ -3,25 +3,60 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../data/models/event.dart';
+import '../../managers/cart_manager.dart';
 import '../../managers/event_manager.dart';
 
 import '../components/bottom_bar.dart';
+import '../components/ticket_button.dart';
 import '../components/title_bar.dart';
 import '../router.dart';
 
-class TicketsPage extends StatelessWidget {
+class TicketsPage extends WatchingWidget {
   const TicketsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // The Add to Cart buttons only show state; the page owns the messages.
+    // The errors listener is also what TicketButton's CommandBuilder needs.
+    registerHandler(
+      select: (CartManager m) => m.addPassCommand.errors,
+      handler: (context, error, _) {
+        if (error == null) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_errorMessage(error.error))));
+      },
+    );
+    // The command notifies only when it completes without an error.
+    registerHandler(
+      select: (CartManager m) => m.addPassCommand,
+      handler: (context, _, _) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Pass added to cart'),
+            action: SnackBarAction(
+              label: 'View cart',
+              onPressed: () => context.go(Routes.cart),
+            ),
+          ),
+        );
+      },
+    );
+
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(children: [TitleBar(), _content(context), BottomBar()]),
       ),
     );
   }
+
+  /// Text for a snackbar: drops Dart's "Exception: " prefix.
+  static String _errorMessage(Object? error) => switch (error) {
+    PostgrestException(:final message) => message,
+    _ => error.toString().replaceFirst('Exception: ', ''),
+  };
 
   Widget _content(BuildContext context) {
     final theme = Theme.of(context);
@@ -33,20 +68,20 @@ class TicketsPage extends StatelessWidget {
           Row(
             crossAxisAlignment: .start,
             children: [
-              Flexible(
+              Expanded(
                 child: _pass(Image.asset("pass_static.png"), "Static", "\$30", [
                   "2 films of your choice",
                   "General seating",
                 ], context),
               ),
-              Flexible(
+              Expanded(
                 child: _pass(Image.asset("pass_signal.png"), "Signal", "\$65", [
                   "All films",
                   "Standard seating",
                   "Select Panel and Speaker Access",
                 ], context),
               ),
-              Flexible(
+              Expanded(
                 child: _pass(
                   Image.asset("pass_broadcast.png"),
                   "Broadcast",
@@ -60,6 +95,15 @@ class TicketsPage extends StatelessWidget {
                   context,
                 ),
               ),
+            ],
+          ),
+          // The buttons get their own row, in the same Expanded columns as
+          // the passes, so they line up however many perks each pass has.
+          // Each name is the pass's `name` in the database.
+          Row(
+            children: [
+              for (final pass in const ["Static", "Signal", "Broadcast"])
+                Expanded(child: _addToCartButton(pass)),
             ],
           ),
           Text("Tickets", style: theme.textTheme.displayLarge),
@@ -89,6 +133,21 @@ class TicketsPage extends StatelessWidget {
       ],
     );
   }
+
+  /// Adds one [passName] pass (e.g. "Signal") to the cart.
+  Widget _addToCartButton(String passName) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+    // The button is drawn 450 wide; scale it down to fit inside the padding.
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: TicketButton(
+        command: di<CartManager>().addPassCommand,
+        param: passName,
+        label: "Add to Cart",
+        runningLabel: "Adding...",
+      ),
+    ),
+  );
 }
 
 class MovieCarousel extends WatchingStatefulWidget {
