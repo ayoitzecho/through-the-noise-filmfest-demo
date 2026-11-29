@@ -46,34 +46,46 @@ void main() {
       .position
       .pixels;
 
-  testWidgets('scrolls right to left at 80 px/s and pauses on hover', (
+  /// Lets Marqueer start (it waits a frame and a timer), then returns how
+  /// far it scrolled over one second.
+  Future<double> scrolledInOneSecond(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final start = offset(tester);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    return offset(tester) - start;
+  }
+
+  testWidgets('scrolls right to left at 120 px/s by default', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: FilmMarquee(height: 300))),
+    );
+    await tester.pump(); // movies load
+
+    // Content moves right to left, so the offset grows. Marqueer animates
+    // in stretches with a 50 ms gap between them, so allow some slack.
+    expect(await scrolledInOneSecond(tester), inInclusiveRange(100, 125));
+    expect(find.byType(Image), findsWidgets);
+  });
+
+  testWidgets('covers are not clickable, and hover or touch never stop it', (
     tester,
   ) async {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: FilmMarquee(height: 300))),
     );
-    await tester.pump(); // movies load
-    // Marqueer starts on a timer after its first frame; let it get going.
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.bySemanticsLabel('Film 0'), findsWidgets);
+    await tester.pump();
+    expect(find.byType(InkWell), findsNothing);
+    expect(find.byType(GestureDetector), findsNothing);
 
-    final start = offset(tester);
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    // About 80 px in a second, moving content right to left (offset grows).
-    // Marqueer animates in stretches with a 50 ms gap, so allow some slack.
-    expect(offset(tester) - start, inInclusiveRange(65, 85));
-
-    // Hovering stops it.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: tester.getCenter(find.byType(FilmMarquee)));
     await tester.pump();
-    final paused = offset(tester);
-    await tester.pump(const Duration(seconds: 1));
-    expect(offset(tester), paused);
+    await tester.tapAt(tester.getCenter(find.byType(FilmMarquee)));
+    expect(await scrolledInOneSecond(tester), greaterThan(100));
     await mouse.removePointer();
   });
 
